@@ -27,6 +27,13 @@ public final class Errors {
         return new ApiException(HttpStatus.CONFLICT, "NOTHING_TO_PUBLISH",
                 "Content and title are unchanged since version " + latestVersion + ".",
                 Map.of("latestVersion", latestVersion));
+    public static ApiException cannotShareWithOwner() {
+        return new ApiException(HttpStatus.BAD_REQUEST, "CANNOT_SHARE_WITH_OWNER",
+                "The owner already has full access and can't be given a share.");
+    }
+
+    public static ApiException shareNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "SHARE_NOT_FOUND", "That user has no share on this document.");
     }
 
     public static ApiException editConflict(long currentRevision) {

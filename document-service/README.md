@@ -35,6 +35,15 @@ Versions (`/api/v1/documents/{id}/versions`):
 | POST | `/{n}/restore` | EDITOR | `{baseRevision}`; copies version n into the working copy (normal edit rules apply) |
 
 The working copy (`/content`) is what editors change; versions are immutable published snapshots.
+Sharing (`/api/v1/documents/{id}/collaborators`):
+
+| Method | Path | Needs | What |
+|---|---|---|---|
+| GET | `/` | READER | owner first, then shares |
+| PUT | `/{userId}` | OWNER | `{role: EDITOR\|READER}`; grants or changes |
+| DELETE | `/{userId}` | OWNER, or yourself | revoke, or leave a document |
+
+Resolve an email/username to a `userId` with user-service `GET /api/v1/users/lookup`.
 
 Types: `JSON`, `YAML`, `XML` (validated: XML without DTDs/entities, YAML plain data only),
 `MARKDOWN`, `MERMAID` (free text). Content is capped at 1 MiB.
