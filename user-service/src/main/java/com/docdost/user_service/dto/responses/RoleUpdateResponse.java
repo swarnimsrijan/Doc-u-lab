@@ -5,7 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -15,6 +15,5 @@ public class RoleUpdateResponse {
     private UUID userId;
     private GlobalUserRoles oldRole;
     private GlobalUserRoles newRole;
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 }
-
