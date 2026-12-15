@@ -1,41 +1,25 @@
 package com.docdost.user_service.controller;
 
+import com.docdost.user_service.common.Constants;
+import com.docdost.user_service.dto.responses.ApiResponse;
 import com.docdost.user_service.dto.responses.UserResponse;
+import com.docdost.user_service.security.AuthenticatedUser;
 import com.docdost.user_service.service.UserService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.UUID;
-
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/user")
+@RequestMapping(Constants.USER_BASE)
 @RequiredArgsConstructor
 public class UserController {
 
     private final UserService userService;
 
-    @PutMapping("/username")
-    public ResponseEntity<String> updateUsername(
-            @RequestParam UUID userId,
-            @RequestParam String newUsername) {
-
-//        userService.updateUsername(userId, newUsername);
-        return ResponseEntity.ok("Username updated");
-    }
-
-    @PutMapping("/password")
-    public ResponseEntity<String> updatePassword(
-            @RequestParam UUID  userId,
-            @RequestParam String newPassword) {
-
-//        userService.updatePassword(userId, newPassword);
-        return ResponseEntity.ok("Password updated");
-    }
-
-    @GetMapping("/{userId}")
-    public ResponseEntity<UserResponse> getUser(@PathVariable UUID userId) {
-        return ResponseEntity.ok(userService.getUser(userId));
+    @GetMapping("/me")
+    public ApiResponse<UserResponse> me(@AuthenticationPrincipal AuthenticatedUser user) {
+        return ApiResponse.ok(Constants.SUCCESS_USER_FETCHED, userService.getUser(user.userId()));
     }
 }
