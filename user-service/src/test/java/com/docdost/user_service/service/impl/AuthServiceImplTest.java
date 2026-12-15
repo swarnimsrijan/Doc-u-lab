@@ -1,5 +1,6 @@
 package com.docdost.user_service.service.impl;
 
+import com.docdost.user_service.config.AdminProperties;
 import com.docdost.user_service.dto.requests.LogInRequest;
 import com.docdost.user_service.dto.requests.RegisterRequest;
 import com.docdost.user_service.dto.responses.AuthResponse;
@@ -21,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,7 +51,7 @@ class AuthServiceImplTest {
             saved.setPassword(u.getPassword());
             return saved;
         });
-        auth = new AuthServiceImpl(repository, encoder, jwt);
+        auth = new AuthServiceImpl(repository, encoder, jwt, new AdminProperties(List.of(" Root@Example.com ")));
     }
 
     @Test
@@ -68,6 +70,15 @@ class AuthServiceImplTest {
         assertThat(response.getTokenType()).isEqualTo("Bearer");
         assertThat(response.getExpiresIn()).isEqualTo(900);
         assertThat(response.getUser().getEmail()).isEqualTo("alice@example.com");
+    }
+
+    @Test
+    void registerWithBootstrapAdminEmailGetsAdminRole() {
+        auth.register(new RegisterRequest("root@example.com", "root", "s3cret-pass"));
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(repository).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo(GlobalUserRoles.ADMIN);
     }
 
     @Test

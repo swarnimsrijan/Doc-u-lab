@@ -21,9 +21,20 @@ Reads `POSTGRES_PASSWORD` and `JWT_SECRET` from `../.env` (or the environment). 
 | POST | `/auth/refresh` | public | `{refreshToken}` → new token pair |
 | GET | `/auth/username-availability?username=` | public | case-insensitive check |
 | GET | `/users/me` | bearer | current user |
+| PUT | `/users/me/username` | bearer | `{newUsername}` |
+| PUT | `/users/me/email` | bearer | `{newEmail, currentPassword}` |
+| PUT | `/users/me/password` | bearer | `{oldPassword, newPassword}`; revokes refresh tokens |
+| GET | `/users/lookup?identifier=` | bearer | email or username → `{userId, username}` |
+| GET | `/users/{userId}` | bearer | `{userId, username}` (no email) |
+| GET | `/admin/users?page=&size=` | ADMIN | newest first, max 100 per page |
+| PUT | `/admin/users/{userId}/role` | ADMIN | `{role: ADMIN\|USER}` |
+| POST | `/admin/users/{userId}/block` / `unblock` | ADMIN | block revokes refresh tokens |
 
 Access tokens last 15 minutes, refresh tokens 7 days. Refresh tokens carry a version; bumping
 `users.token_version` (password change, block) revokes all of a user's refresh tokens.
+A block or role change reaches the user's *access* token only when it is next refreshed (at most
+15 minutes). The first admins are set with `ADMIN_EMAILS=a@example.com,...`: those emails get
+ADMIN when they register. Admins can't block or demote themselves.
 Other services verify access tokens with the same `JWT_SECRET` and issuer `doculab-user-service`.
 
 ## Test

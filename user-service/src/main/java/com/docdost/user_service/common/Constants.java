@@ -23,12 +23,18 @@ public final class Constants {
     public static final String API_BASE = "/api/v1";
     public static final String AUTH_BASE = API_BASE + "/auth";
     public static final String USER_BASE = API_BASE + "/users";
+    public static final String ADMIN_USERS_BASE = API_BASE + "/admin/users";
 
     // Success messages
     public static final String SUCCESS_USER_REGISTER = "User registered successfully.";
     public static final String SUCCESS_USER_LOGIN = "User login successful.";
     public static final String SUCCESS_TOKEN_REFRESH = "Token refreshed successfully.";
     public static final String SUCCESS_USER_FETCHED = "User fetched successfully.";
+    public static final String SUCCESS_USER_UPDATE = "User details updated successfully.";
+    public static final String SUCCESS_PASSWORD_UPDATE = "Password updated. Sign in again on other devices.";
+    public static final String SUCCESS_ROLE_UPDATE = "Role updated successfully.";
+    public static final String SUCCESS_USER_BLOCKED = "User blocked.";
+    public static final String SUCCESS_USER_UNBLOCKED = "User unblocked.";
 
     // Error messages
     public static final String ERROR_USER_ALREADY_EXISTS = "A user with this email already exists.";
