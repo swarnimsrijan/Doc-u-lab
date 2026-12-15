@@ -25,6 +25,17 @@ http://127.0.0.1:8082/swagger-ui.html
 | DELETE | `/{id}` | OWNER | soft delete |
 | GET | `/{id}/download` | READER | file named from the title, with the type's media type |
 
+Versions (`/api/v1/documents/{id}/versions`):
+
+| Method | Path | Needs | What |
+|---|---|---|---|
+| POST | `/` | EDITOR | `{changeSummary?}`; snapshots the working copy as the next version; 409 `NOTHING_TO_PUBLISH` if unchanged |
+| GET | `/` | READER | newest first, no content |
+| GET | `/{n}` | READER | one version with content |
+| POST | `/{n}/restore` | EDITOR | `{baseRevision}`; copies version n into the working copy (normal edit rules apply) |
+
+The working copy (`/content`) is what editors change; versions are immutable published snapshots.
+
 Types: `JSON`, `YAML`, `XML` (validated: XML without DTDs/entities, YAML plain data only),
 `MARKDOWN`, `MERMAID` (free text). Content is capped at 1 MiB.
 

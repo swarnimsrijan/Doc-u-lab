@@ -19,6 +19,16 @@ public final class Errors {
                 "This action needs " + required + " access to the document.");
     }
 
+    public static ApiException versionNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "VERSION_NOT_FOUND", "Version not found.");
+    }
+
+    public static ApiException nothingToPublish(int latestVersion) {
+        return new ApiException(HttpStatus.CONFLICT, "NOTHING_TO_PUBLISH",
+                "Content and title are unchanged since version " + latestVersion + ".",
+                Map.of("latestVersion", latestVersion));
+    }
+
     public static ApiException editConflict(long currentRevision) {
         return new ApiException(HttpStatus.CONFLICT, "EDIT_CONFLICT",
                 "The document changed since you loaded it. Reload, merge and retry.",
