@@ -1,0 +1,35 @@
+# comment-service
+
+Threaded (Reddit-style) comments on documents. Listens on `127.0.0.1:8083`.
+
+## Run
+
+```sh
+# from the repo root: cp .env.example .env (fill it in), then docker-compose up -d
+./mvnw spring-boot:run
+```
+
+Needs `POSTGRES_PASSWORD`, the shared `JWT_SECRET`, and document-service at `DOCUMENT_SERVICE_URL`
+(default `http://127.0.0.1:8082`). Access is checked by calling document-service
+`GET /api/v1/documents/{id}` with the caller's own token; if that check can't be made, the request
+fails with 503 (fail closed).
+
+## API (`/api/v1/documents/{documentId}/comments`, bearer)
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| GET | `/?segmentId=` | anyone with document access | the thread as a tree, oldest first |
+| POST | `/` | anyone with access | `{text, type, segmentId?, targetUserId?}` |
+| POST | `/{commentId}/replies` | anyone with access | `{text, type?}`; inherits type and segment, addressed to the parent's author |
+| PATCH | `/{commentId}` | author | `{text}` |
+| DELETE | `/{commentId}` | author, document owner or admin | soft delete; replies stay under a `deleted` placeholder |
+
+Types: `BUG`, `CONFLICT`, `DOUBT`, `SUGGESTION`. Text up to 5000 characters; threads nest up to 50 levels.
+
+## Test
+
+```sh
+./mvnw test      # unit tests (includes the HTTP client against a local stub server)
+./mvnw verify    # + integration tests (Testcontainers Postgres, stub document-service; with Colima
+                 #   set TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
+```
