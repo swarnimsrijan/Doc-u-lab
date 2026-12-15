@@ -1,0 +1,11 @@
+# Secrets
+.env
+*.env
+!.env.example
+
+# Build output
+target/
+build/
+
+# OS
+.DS_Store
