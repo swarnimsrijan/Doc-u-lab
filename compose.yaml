@@ -1,0 +1,38 @@
+# Local development stack for Doc-u-lab.
+# Everything binds to 127.0.0.1 only. Secrets come from .env (copy .env.example).
+#   docker-compose up -d
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: doculab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: doculab
+      # One database per service, created on first start.
+      DOCULAB_DATABASES: user_service,document_service,comment_service
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    configs:
+      - source: create-databases
+        target: /docker-entrypoint-initdb.d/10-create-databases.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U doculab -d doculab"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+configs:
+  # Inlined rather than bind-mounted so it works when Docker can't see this directory.
+  create-databases:
+    content: |
+      #!/bin/sh
+      set -eu
+      for db in $$(echo "$$DOCULAB_DATABASES" | tr ',' ' '); do
+        echo "creating database $$db"
+        psql -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "CREATE DATABASE $$db"
+      done
+
+volumes:
+  postgres-data:
