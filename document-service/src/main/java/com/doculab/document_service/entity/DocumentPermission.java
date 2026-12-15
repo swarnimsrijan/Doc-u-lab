@@ -2,15 +2,19 @@ package com.doculab.document_service.entity;
 
 import com.doculab.document_service.enums.DocumentRole;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
+/** A share: grants a user EDITOR or READER on a document. Owners are not stored here. */
 @Entity
 @Table(name = "document_permissions")
-@Data
+@Getter
+@Setter
 public class DocumentPermission {
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "permission_id")
@@ -23,21 +27,19 @@ public class DocumentPermission {
     private UUID userId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false)
+    @Column(name = "role", nullable = false, length = 20)
     private DocumentRole role;
 
     @Column(name = "granted_by", nullable = false)
     private UUID grantedBy;
 
-    @Column(name = "granted_at")
-    private LocalDateTime grantedAt;
-
-    @Column(name = "expires_at")
-    private LocalDateTime expiresAt;
+    @Column(name = "granted_at", nullable = false)
+    private Instant grantedAt;
 
     @PrePersist
-    protected void onCreate() {
-        grantedAt = LocalDateTime.now();
+    void onCreate() {
+        if (grantedAt == null) {
+            grantedAt = Instant.now();
+        }
     }
 }
-

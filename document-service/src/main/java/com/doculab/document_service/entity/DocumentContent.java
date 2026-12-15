@@ -1,35 +1,37 @@
 package com.doculab.document_service.entity;
 
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
+/** The editable working copy of a document. One row per document. */
 @Entity
 @Table(name = "document_content")
-@Data
+@Getter
+@Setter
 public class DocumentContent {
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "content_id")
-    private UUID contentId;
 
-    @Column(name = "document_id", nullable = false, unique = true)
+    @Id
+    @Column(name = "document_id")
     private UUID documentId;
 
     @Column(name = "content", nullable = false, columnDefinition = "TEXT")
     private String content;
 
-    @Column(name = "content_hash")
+    /** SHA-256 of the content, hex. */
+    @Column(name = "content_hash", nullable = false, length = 64)
     private String contentHash;
 
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
+    /** Incremented on every edit; clients send the revision they edited to detect conflicts. */
+    @Column(name = "revision", nullable = false)
+    private long revision;
 
-    @PrePersist
-    protected void onCreate() {
-        createdAt = LocalDateTime.now();
-    }
+    @Column(name = "updated_by", nullable = false)
+    private UUID updatedBy;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 }
-

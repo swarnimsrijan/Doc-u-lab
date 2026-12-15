@@ -3,18 +3,18 @@ package com.doculab.document_service.entity;
 import com.doculab.document_service.enums.DocumentStatus;
 import com.doculab.document_service.enums.DocumentType;
 import jakarta.persistence.*;
-import lombok.Data;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
+import lombok.Getter;
+import lombok.Setter;
 
-import java.time.LocalDateTime;
-import java.util.Map;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "documents")
-@Data
+@Getter
+@Setter
 public class Document {
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "document_id")
@@ -27,40 +27,33 @@ public class Document {
     private String title;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "document_type", nullable = false)
+    @Column(name = "document_type", nullable = false, length = 20)
     private DocumentType documentType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status")
+    @Column(name = "status", nullable = false, length = 20)
     private DocumentStatus status = DocumentStatus.DRAFT;
 
-    @Column(name = "version")
-    private Integer version = 1;
+    @Column(name = "current_version", nullable = false)
+    private int currentVersion;
 
-    @Column(name = "content_location")
-    private String contentLocation; // S3 path for large files
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "metadata", columnDefinition = "jsonb")
-    private Map<String, Object> metadata;
-
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
-
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
     @Column(name = "deleted_at")
-    private LocalDateTime deletedAt;
+    private Instant deletedAt;
 
     @PrePersist
-    protected void onCreate() {
-        createdAt = LocalDateTime.now();
-        updatedAt = LocalDateTime.now();
+    void onCreate() {
+        createdAt = Instant.now();
+        updatedAt = createdAt;
     }
 
     @PreUpdate
-    protected void onUpdate() {
-        updatedAt = LocalDateTime.now();
+    void onUpdate() {
+        updatedAt = Instant.now();
     }
 }

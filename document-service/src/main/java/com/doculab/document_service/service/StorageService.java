@@ -3,6 +3,7 @@ package com.doculab.document_service.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -15,7 +16,12 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.UUID;
 
+/**
+ * External content storage (S3 or local disk) for large documents. Not wired into the API yet and
+ * needs an S3Client bean, so it is only created when storage.enabled=true.
+ */
 @Service
+@ConditionalOnProperty(prefix = "storage", name = "enabled", havingValue = "true")
 @RequiredArgsConstructor
 @Slf4j
 public class StorageService {
