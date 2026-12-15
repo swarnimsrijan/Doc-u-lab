@@ -1,0 +1,40 @@
+# document-service
+
+Documents, their content and who may access them. Listens on `127.0.0.1:8082`.
+
+## Run
+
+```sh
+# from the repo root: cp .env.example .env (fill it in), then docker-compose up -d
+./mvnw spring-boot:run
+```
+
+Needs `POSTGRES_PASSWORD` and the same `JWT_SECRET` as user-service (from `../.env` or the
+environment). Callers authenticate with a user-service access token. API docs:
+http://127.0.0.1:8082/swagger-ui.html
+
+## API (`/api/v1/documents`, bearer)
+
+| Method | Path | Needs | What |
+|---|---|---|---|
+| POST | `/` | any user | `{title?, type, content?}`; caller becomes owner; blank title → random meme name |
+| GET | `/?page=&size=` | | documents you own or were shared, recently updated first |
+| GET | `/{id}` | READER | metadata, content, `revision`, `myAccess` |
+| PUT | `/{id}/content` | EDITOR | `{content, baseRevision}`; 409 `EDIT_CONFLICT` with `details.currentRevision` if someone saved first |
+| PATCH | `/{id}` | OWNER | `{title}` |
+| DELETE | `/{id}` | OWNER | soft delete |
+| GET | `/{id}/download` | READER | file named from the title, with the type's media type |
+
+Types: `JSON`, `YAML`, `XML` (validated: XML without DTDs/entities, YAML plain data only),
+`MARKDOWN`, `MERMAID` (free text). Content is capped at 1 MiB.
+
+Access levels: READER < EDITOR < OWNER < ADMIN (platform admins can do everything an owner can).
+Callers with no access get 404, not 403, so document ids can't be probed.
+
+## Test
+
+```sh
+./mvnw test      # unit tests
+./mvnw verify    # + integration tests (Testcontainers Postgres; with Colima set
+                 #   TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
+```
