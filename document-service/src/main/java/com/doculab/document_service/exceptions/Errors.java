@@ -19,6 +19,16 @@ public final class Errors {
                 "This action needs " + required + " access to the document.");
     }
 
+    public static ApiException versionNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "VERSION_NOT_FOUND", "Version not found.");
+    }
+
+    public static ApiException nothingToPublish(int latestVersion) {
+        return new ApiException(HttpStatus.CONFLICT, "NOTHING_TO_PUBLISH",
+                "Content and title are unchanged since version " + latestVersion + ".",
+                Map.of("latestVersion", latestVersion));
+    }
+
     public static ApiException cannotShareWithOwner() {
         return new ApiException(HttpStatus.BAD_REQUEST, "CANNOT_SHARE_WITH_OWNER",
                 "The owner already has full access and can't be given a share.");
