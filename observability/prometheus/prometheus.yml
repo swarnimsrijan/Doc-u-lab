@@ -1,0 +1,26 @@
+# Services push metrics with OTLP (Micrometer) to /api/v1/otlp/v1/metrics, because containers
+# can't reach services bound to the host's 127.0.0.1. Prometheus scrapes only itself.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+otlp:
+  # Copy these OTLP resource attributes onto every series as labels.
+  promote_resource_attributes:
+    - service.name
+    - service.instance.id
+    - deployment.environment
+  keep_identifying_resource_attributes: true
+
+storage:
+  tsdb:
+    # OTLP pushes can arrive slightly out of order.
+    out_of_order_time_window: 30m
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
