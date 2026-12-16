@@ -1,0 +1,47 @@
+{
+  "name": "doculab-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Doc-u-lab web UI: documents, sharing, versions, comments and live co-editing",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit",
+    "e2e": "node e2e/two-editors.mjs"
+  },
+  "dependencies": {
+    "@codemirror/lang-json": "6.0.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/lang-xml": "6.1.0",
+    "@codemirror/lang-yaml": "6.1.4",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "codemirror": "6.0.2",
+    "lib0": "0.2.121",
+    "vue": "3.5.47",
+    "vue-router": "5.7.2",
+    "y-codemirror.next": "0.3.6",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@vitejs/plugin-vue": "6.1.1",
+    "@vue/test-utils": "2.6.0",
+    "happy-dom": "21.0.4",
+    "typescript": "5.9.3",
+    "vite": "8.4.4",
+    "vitest": "4.1.12",
+    "vue-tsc": "3.4.2"
+  },
+  "overrides": {
+    "glob": "15.0.5",
+    "minimatch": "11.0.13"
+  }
+}

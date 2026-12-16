@@ -1,0 +1,76 @@
+# Doc-u-lab web UI
+
+Vue 3 + Vite + TypeScript. Sign in, list and create documents, edit together in real time
+(CodeMirror bound to Yjs, with everyone's cursors), share, publish and restore versions, and
+comment.
+
+```sh
+npm ci
+npm run dev          # http://127.0.0.1:5173 (loopback only)
+npm test             # Vitest unit tests
+npm run typecheck
+npm run build        # dist/
+npm run e2e          # two browsers co-editing against the running stack (see below)
+```
+
+Needs Node >= 20.19.
+
+## How it talks to the services
+
+The dev server proxies everything, so the browser only talks to `127.0.0.1:5173`:
+
+| Path | Service |
+|---|---|
+| `/api/v1/auth`, `/api/v1/users`, `/api/v1/admin` | user-service (8081) |
+| `/api/v1/documents/{id}/comments` | comment-service (8083) |
+| `/api/v1/documents` | document-service (8082) |
+| `/ws` (WebSocket) | collaboration-service (8084) |
+
+Override targets with `USER_SERVICE_URL`, `DOCUMENT_SERVICE_URL`, `COMMENT_SERVICE_URL` and
+`COLLAB_SERVICE_URL`. REST calls drop the `Origin` header in the proxy, because they're
+same-origin for the browser and the services use bearer tokens rather than cookies. The WebSocket
+keeps it, since collaboration-service checks it.
+
+## Sign-in and tokens
+
+- The access token (15 min) lives in memory only. It's refreshed shortly before it expires, or
+  once after a 401.
+- The refresh token is in `sessionStorage`: per tab, cleared when the tab closes, and kept across
+  reloads. Sign out clears it.
+- Tokens are never put in URLs. The WebSocket sends the token in its first message.
+- `index.html` sets a Content-Security-Policy: scripts and connections go to the app's own origin
+  only.
+
+## Live co-editing
+
+`src/collab/CollabClient.ts` implements collaboration-service's protocol (see that service's
+README):
+
+- It seeds the Yjs document from the room's base content, replays the update log, sends local
+  updates and relays presence.
+- It saves the text about 1 s after typing stops (at most 5 s after the first change), with a
+  snapshot that compacts the server's log.
+- It reconnects with backoff, and resends edits made while offline.
+- Readers get a read-only editor.
+
+Restoring a version replaces the text inside the live session, so everyone sees it. Publishing
+waits until the latest typing is saved.
+
+## End-to-end check
+
+With Postgres and all four services running on their default ports and `npm run dev`:
+
+```sh
+npx playwright install chromium-headless-shell   # once
+npm run e2e                                      # E2E_SCREENSHOTS=/some/dir to keep screenshots
+```
+
+It registers two users and walks through 18 checks with alice and bob in separate browser
+sessions:
+
+- alice creates a document and shares it with bob;
+- both type at the same time and converge, and each sees the other present;
+- the text survives a reload;
+- bob comments and alice sees it;
+- alice publishes v1, edits, and restores v1, and bob sees it;
+- there are no console errors.
