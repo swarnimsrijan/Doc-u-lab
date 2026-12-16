@@ -1,6 +1,9 @@
 # Local development stack for Doc-u-lab.
 # Everything binds to 127.0.0.1 only. Secrets come from .env (copy .env.example).
-#   docker-compose up -d
+#   docker-compose up -d                                  # Postgres only
+#   docker-compose --profile observability up -d --build  # + Prometheus (9090) and Grafana (3000)
+#   docker-compose --profile crash-reporting up -d        # + GlitchTip (8100), Sentry-compatible
+# Host ports can be changed with PROMETHEUS_PORT, GRAFANA_PORT and GLITCHTIP_PORT.
 services:
   postgres:
     image: postgres:17-alpine
@@ -9,7 +12,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: doculab
       # One database per service, created on first start.
-      DOCULAB_DATABASES: user_service,document_service,comment_service
+      DOCULAB_DATABASES: user_service,document_service,comment_service,glitchtip
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -22,6 +25,72 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  prometheus:
+    profiles: [observability]
+    build: observability/prometheus
+    image: doculab/prometheus:local
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      # Services push metrics here over OTLP (see observability/README.md).
+      - --web.enable-otlp-receiver
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  grafana:
+    profiles: [observability]
+    build: observability/grafana
+    image: doculab/grafana:local
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
+  # Sentry-compatible error tracking. Services send errors with the Sentry SDK to SENTRY_DSN.
+  glitchtip:
+    profiles: [crash-reporting]
+    image: glitchtip/glitchtip:7.0.1
+    environment:
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?set GLITCHTIP_SECRET_KEY in .env}
+      DATABASE_URL: postgres://doculab:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/glitchtip
+      VALKEY_URL: redis://valkey:6379/0
+      GLITCHTIP_DOMAIN: http://localhost:${GLITCHTIP_PORT:-8100}
+      DEFAULT_FROM_EMAIL: glitchtip@localhost
+      EMAIL_URL: consolemail://
+      # No self sign-up: create the admin with `manage.py createsuperuser` (observability/README.md).
+      ENABLE_USER_REGISTRATION: "false"
+    ports:
+      - "127.0.0.1:${GLITCHTIP_PORT:-8100}:8000"
+    volumes:
+      - glitchtip-uploads:/code/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+
+  valkey:
+    profiles: [crash-reporting]
+    image: valkey/valkey:9.2.2-alpine
 
 configs:
   # Inlined rather than bind-mounted so it works when Docker can't see this directory.
@@ -36,3 +105,6 @@ configs:
 
 volumes:
   postgres-data:
+  prometheus-data:
+  grafana-data:
+  glitchtip-uploads:

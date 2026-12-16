@@ -9,3 +9,5 @@ docker-compose up -d          # Postgres on 127.0.0.1:5432, one database per ser
 ```
 
 Each service then runs with `./mvnw spring-boot:run` from its own directory.
+
+Metrics (Prometheus + Grafana) and error tracking (GlitchTip): see `observability/README.md`.
