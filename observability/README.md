@@ -24,10 +24,17 @@ containers refuse to start if they are empty or still `change-me`; plain `docker
 Containers can't reach services bound to the host's `127.0.0.1`, so Prometheus doesn't scrape
 them. Services push with Micrometer's OTLP registry to Prometheus's OTLP receiver:
 
-```
-management.otlp.metrics.export.url=http://127.0.0.1:9090/api/v1/otlp/v1/metrics
-management.opentelemetry.resource-attributes.service.name=<service name>
-```
+Export is off by default. Turn it on per service with environment variables:
+
+| Variable | Default | |
+|---|---|---|
+| `METRICS_EXPORT_ENABLED` | `false` | `true` to push |
+| `OTLP_METRICS_URL` | `http://127.0.0.1:9090/api/v1/otlp/v1/metrics` | Prometheus's OTLP receiver |
+| `METRICS_STEP` | `30s` | push interval |
+
+Times are exported in seconds (`management.otlp.metrics.export.base-time-unit=seconds`). The
+Micrometer default is milliseconds, which would name the series `*_milliseconds_*` and leave the
+dashboard and alerts empty. Only `/actuator/health` is exposed (public, status only).
 
 Series are named the Prometheus way (`http_server_requests_seconds_count`, `jvm_memory_used_bytes`)
 with a `service_name` label. Alert rules (`prometheus/alerts.yml`): service stopped reporting,
