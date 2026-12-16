@@ -15,6 +15,10 @@ docker-compose --profile crash-reporting up -d         # GlitchTip (Sentry-compa
 
 Change host ports with `PROMETHEUS_PORT`, `GRAFANA_PORT`, `GLITCHTIP_PORT` in `.env`.
 
+`GRAFANA_ADMIN_PASSWORD` and `GLITCHTIP_SECRET_KEY` are only needed for their profiles. The
+containers refuse to start if they are empty or still `change-me`; plain `docker-compose up`
+(Postgres only) needs just `POSTGRES_PASSWORD`.
+
 ## Metrics: services push, Prometheus stores
 
 Containers can't reach services bound to the host's `127.0.0.1`, so Prometheus doesn't scrape
