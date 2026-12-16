@@ -34,6 +34,16 @@ and more than 5% 5xx responses for 10 minutes.
 GlitchTip speaks the Sentry protocol, so services use the Sentry SDK with a GlitchTip DSN
 (`SENTRY_DSN`). Nothing is sent when the DSN is empty, and errors stay on this machine.
 
+| Variable | Default | |
+|---|---|---|
+| `SENTRY_DSN` | empty (off) | the project's DSN from GlitchTip; use `127.0.0.1` rather than `localhost` |
+| `SENTRY_ENVIRONMENT` | `local` | shown on each event |
+
+Only `ERROR` logs become events, which in these services means unexpected 500s (the
+`@RestControllerAdvice` logs them). Handled 4xx responses aren't reported. Events carry no request
+bodies, cookies, `Authorization` headers, IPs or host name (`send-default-pii=false`).
+One outage can produce a few related issues (for example the Hibernate SQL error and the 500).
+
 **Create the admin right after the first start.** GlitchTip keeps sign-up open until a user
 exists, even with `ENABLE_USER_REGISTRATION=false`:
 
