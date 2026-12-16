@@ -52,7 +52,8 @@ services:
     image: doculab/grafana:local
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      # Checked by the image at start-up, so the default profile doesn't need a value.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
@@ -69,8 +70,17 @@ services:
   glitchtip:
     profiles: [crash-reporting]
     image: glitchtip/glitchtip:7.0.1
+    # Checked here rather than with ${VAR:?} so the default profile doesn't need GlitchTip's key.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        case "$${SECRET_KEY:-}" in
+          ""|change-me) echo "glitchtip: set GLITCHTIP_SECRET_KEY in .env (openssl rand -hex 32)" >&2; exit 1 ;;
+        esac
+        exec ./bin/start.sh
     environment:
-      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?set GLITCHTIP_SECRET_KEY in .env}
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:-}
       DATABASE_URL: postgres://doculab:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/glitchtip
       VALKEY_URL: redis://valkey:6379/0
       GLITCHTIP_DOMAIN: http://localhost:${GLITCHTIP_PORT:-8100}
