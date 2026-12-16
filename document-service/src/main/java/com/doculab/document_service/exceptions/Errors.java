@@ -19,6 +19,15 @@ public final class Errors {
                 "This action needs " + required + " access to the document.");
     }
 
+    public static ApiException cannotShareWithOwner() {
+        return new ApiException(HttpStatus.BAD_REQUEST, "CANNOT_SHARE_WITH_OWNER",
+                "The owner already has full access and can't be given a share.");
+    }
+
+    public static ApiException shareNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "SHARE_NOT_FOUND", "That user has no share on this document.");
+    }
+
     public static ApiException editConflict(long currentRevision) {
         return new ApiException(HttpStatus.CONFLICT, "EDIT_CONFLICT",
                 "The document changed since you loaded it. Reload, merge and retry.",
