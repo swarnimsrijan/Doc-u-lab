@@ -1,5 +1,6 @@
 package com.docdost.user_service.service.impl;
 
+import com.docdost.user_service.config.AdminProperties;
 import com.docdost.user_service.dto.requests.LogInRequest;
 import com.docdost.user_service.dto.requests.RegisterRequest;
 import com.docdost.user_service.dto.responses.AuthResponse;
@@ -34,13 +35,16 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AdminProperties adminProperties;
     /** Compared against when the user doesn't exist, so both paths cost one BCrypt check. */
     private final String dummyHash;
 
-    public AuthServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                           AdminProperties adminProperties) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.adminProperties = adminProperties;
         this.dummyHash = passwordEncoder.encode("doculab-timing-equaliser");
     }
 
@@ -61,7 +65,7 @@ public class AuthServiceImpl implements AuthService {
         user.setEmail(email);
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(GlobalUserRoles.USER);
+        user.setRole(adminProperties.isAdminEmail(email) ? GlobalUserRoles.ADMIN : GlobalUserRoles.USER);
         user = userRepository.saveAndFlush(user);
 
         log.info("User registered: {}", user.getUserId());
@@ -121,7 +125,7 @@ public class AuthServiceImpl implements AuthService {
                 UserMapper.toResponse(user));
     }
 
-    private static String normaliseEmail(String email) {
+    static String normaliseEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 }

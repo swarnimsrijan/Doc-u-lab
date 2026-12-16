@@ -5,6 +5,7 @@ import com.docdost.user_service.dto.responses.ErrorResponse;
 import com.docdost.user_service.exceptions.types.ApiException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -62,6 +63,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleMethod(HttpRequestMethodNotSupportedException ex) {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
                 .body(ErrorResponse.of("METHOD_NOT_ALLOWED", "Method not allowed."));
+    }
+
+    /** Method-security denials (@PreAuthorize) are raised inside the controller, past the filter chain. */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ErrorResponse.of(Constants.EX_FORBIDDEN, Constants.ERROR_FORBIDDEN));
     }
 
     @ExceptionHandler(Exception.class)
