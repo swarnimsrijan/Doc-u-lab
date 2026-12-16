@@ -1,6 +1,7 @@
-import type { ProxyOptions } from 'vite'
+import { loadEnv, type Plugin, type ProxyOptions } from 'vite'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import { contentSecurityPolicy } from './src/observability/csp'
 
 const env = process.env
 const users = env.USER_SERVICE_URL ?? 'http://127.0.0.1:8081'
@@ -20,8 +21,22 @@ function rest(target: string): ProxyOptions {
   }
 }
 
-export default defineConfig({
-  plugins: [vue()],
+/** Adds the CSP to index.html; it allows the error server's origin only when a DSN is set. */
+function csp(dsn: string | undefined): Plugin {
+  return {
+    name: 'doculab-csp',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy(dsn) },
+        injectTo: 'head-prepend',
+      },
+    ],
+  }
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [vue(), csp(loadEnv(mode, process.cwd(), 'VITE_').VITE_SENTRY_DSN)],
   server: {
     // Private by default: only this machine can open the UI.
     host: '127.0.0.1',
@@ -46,4 +61,4 @@ export default defineConfig({
     environment: 'happy-dom',
     include: ['src/**/*.test.ts'],
   },
-})
+}))
