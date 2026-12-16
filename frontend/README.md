@@ -38,8 +38,30 @@ keeps it, since collaboration-service checks it.
 - The refresh token is in `sessionStorage`: per tab, cleared when the tab closes, and kept across
   reloads. Sign out clears it.
 - Tokens are never put in URLs. The WebSocket sends the token in its first message.
-- `index.html` sets a Content-Security-Policy: scripts and connections go to the app's own origin
-  only.
+- `index.html` gets a Content-Security-Policy from `vite.config.ts`: scripts and connections go
+  to the app's own origin only (plus the error server's origin when error reporting is on).
+
+## Error reporting
+
+Uncaught errors (Vue errors, unhandled promise rejections, window errors) go to GlitchTip through
+`@sentry/vue`, when the build has a DSN. It's off by default. Put the values in
+`frontend/.env.local` (gitignored) or the environment of `npm run dev` / `npm run build`:
+
+| Variable | Default | |
+|---|---|---|
+| `VITE_SENTRY_DSN` | empty (off) | a GlitchTip project's DSN; create a separate project for the web UI |
+| `VITE_SENTRY_ENVIRONMENT` | `local` | shown on each event |
+
+The DSN ends up in the JavaScript bundle; that's normal for browser error reporting (its key
+only allows sending events). The CSP then allows that one origin, so use the same host name as
+the DSN (`localhost` or `127.0.0.1`).
+
+What's sent is kept small (`src/observability/errorReporting.ts`):
+
+- no user, cookies, headers, request bodies, query strings, component props, tracing or replay;
+- anything shaped like a JWT is replaced with `[redacted]`; console breadcrumbs are dropped;
+- answers from the services below 500 (wrong password, no access, edit conflicts) aren't
+  reported, like the services' own 4xx.
 
 ## Live co-editing
 

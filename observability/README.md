@@ -55,6 +55,9 @@ Only `ERROR` logs become events, which in these services means unexpected 500s (
 bodies, cookies, `Authorization` headers, IPs or host name (`send-default-pii=false`).
 One outage can produce a few related issues (for example the Hibernate SQL error and the 500).
 
+The web UI reports browser errors too, with `VITE_SENTRY_DSN` at build time; see
+`frontend/README.md`.
+
 **Create the admin right after the first start.** GlitchTip keeps sign-up open until a user
 exists, even with `ENABLE_USER_REGISTRATION=false`:
 
