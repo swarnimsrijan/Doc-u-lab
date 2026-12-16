@@ -1,0 +1,86 @@
+// Shapes returned by the services (see each service's README / Swagger UI).
+
+export type AccessLevel = 'READER' | 'EDITOR' | 'OWNER' | 'ADMIN'
+export type DocumentType = 'MARKDOWN' | 'JSON' | 'YAML' | 'XML' | 'MERMAID'
+export type ShareRole = 'EDITOR' | 'READER'
+export type CommentType = 'BUG' | 'CONFLICT' | 'DOUBT' | 'SUGGESTION'
+
+export interface User {
+  userId: string
+  email: string
+  username: string
+  role: 'ADMIN' | 'USER'
+}
+
+export interface AuthResponse {
+  accessToken: string
+  refreshToken: string
+  tokenType: string
+  expiresIn: number
+  user: User
+}
+
+export interface UserSummary {
+  userId: string
+  username: string
+}
+
+export interface DocumentSummary {
+  documentId: string
+  title: string
+  type: DocumentType
+  ownerId: string
+  myAccess: AccessLevel
+  currentVersion: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DocumentDetail extends DocumentSummary {
+  content: string
+  revision: number
+  contentUpdatedBy: string | null
+  contentUpdatedAt: string | null
+}
+
+export interface Page<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+export interface Collaborator {
+  userId: string
+  access: AccessLevel
+  grantedBy: string
+  grantedAt: string
+}
+
+export interface VersionSummary {
+  versionNumber: number
+  title: string
+  changeSummary: string | null
+  publishedBy: string
+  publishedAt: string
+  contentHash: string
+}
+
+export interface Version extends VersionSummary {
+  content: string
+}
+
+export interface CommentNode {
+  commentId: string
+  parentId: string | null
+  commenterId: string
+  type: CommentType
+  text: string
+  deleted: boolean
+  edited: boolean
+  createdAt: string
+  replies: CommentNode[]
+}
+
+export const canEdit = (access: AccessLevel): boolean => access !== 'READER'

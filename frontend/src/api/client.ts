@@ -1,0 +1,74 @@
+import { api, download } from './http'
+import type {
+  AuthResponse,
+  Collaborator,
+  CommentNode,
+  CommentType,
+  DocumentDetail,
+  DocumentSummary,
+  DocumentType,
+  Page,
+  ShareRole,
+  User,
+  UserSummary,
+  Version,
+  VersionSummary,
+} from './types'
+
+const enc = encodeURIComponent
+
+export const auth = {
+  register: (email: string, username: string, password: string) =>
+    api<AuthResponse>('/api/v1/auth/register', { method: 'POST', body: { email, username, password }, auth: false }),
+  login: (identifier: string, password: string) =>
+    api<AuthResponse>('/api/v1/auth/login', { method: 'POST', body: { identifier, password }, auth: false }),
+}
+
+export const users = {
+  me: () => api<User>('/api/v1/users/me'),
+  lookup: (identifier: string) => api<UserSummary>(`/api/v1/users/lookup?identifier=${enc(identifier)}`),
+  get: (userId: string) => api<UserSummary>(`/api/v1/users/${enc(userId)}`),
+}
+
+export const documents = {
+  list: (page = 0) => api<Page<DocumentSummary>>(`/api/v1/documents?page=${page}&size=50`),
+  get: (id: string) => api<DocumentDetail>(`/api/v1/documents/${enc(id)}`),
+  create: (type: DocumentType, title?: string) =>
+    api<DocumentDetail>('/api/v1/documents', { method: 'POST', body: { type, title: title || null } }),
+  rename: (id: string, title: string) =>
+    api<DocumentDetail>(`/api/v1/documents/${enc(id)}`, { method: 'PATCH', body: { title } }),
+  remove: (id: string) => api<void>(`/api/v1/documents/${enc(id)}`, { method: 'DELETE' }),
+  download: (id: string) => download(`/api/v1/documents/${enc(id)}/download`),
+}
+
+export const sharing = {
+  list: (id: string) => api<Collaborator[]>(`/api/v1/documents/${enc(id)}/collaborators`),
+  share: (id: string, userId: string, role: ShareRole) =>
+    api<Collaborator>(`/api/v1/documents/${enc(id)}/collaborators/${enc(userId)}`, { method: 'PUT', body: { role } }),
+  revoke: (id: string, userId: string) =>
+    api<void>(`/api/v1/documents/${enc(id)}/collaborators/${enc(userId)}`, { method: 'DELETE' }),
+}
+
+export const versions = {
+  list: async (id: string) =>
+    (await api<Page<VersionSummary>>(`/api/v1/documents/${enc(id)}/versions?size=100`)).content,
+  get: (id: string, n: number) => api<Version>(`/api/v1/documents/${enc(id)}/versions/${n}`),
+  publish: (id: string, changeSummary?: string) =>
+    api<VersionSummary>(`/api/v1/documents/${enc(id)}/versions`, {
+      method: 'POST',
+      body: { changeSummary: changeSummary || null },
+    }),
+}
+
+export const comments = {
+  thread: (id: string) => api<CommentNode[]>(`/api/v1/documents/${enc(id)}/comments`),
+  add: (id: string, text: string, type: CommentType) =>
+    api<CommentNode>(`/api/v1/documents/${enc(id)}/comments`, { method: 'POST', body: { text, type } }),
+  reply: (id: string, commentId: string, text: string) =>
+    api<CommentNode>(`/api/v1/documents/${enc(id)}/comments/${enc(commentId)}/replies`, {
+      method: 'POST',
+      body: { text },
+    }),
+  remove: (id: string, commentId: string) =>
+    api<void>(`/api/v1/documents/${enc(id)}/comments/${enc(commentId)}`, { method: 'DELETE' }),
+}

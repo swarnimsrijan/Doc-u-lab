@@ -22,6 +22,8 @@ The root `Jenkinsfile` uses the shared library
 - **Agent**: JDK 21 and a Docker daemon the build user can reach (Testcontainers starts
   `postgres:17-alpine`). Maven isn't needed (the wrapper downloads it). With Colima, set the agent
   env var `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
+- **Node >= 20.19** on the agent for the `frontend` branch (`node_ci`: `npm ci`, type-check, Vitest, build).
+  It's skipped if `frontend/package.json` doesn't exist.
 - **No credentials or secrets** are needed: tests use a throwaway database and a test-only JWT key.
 
 ## Lint locally

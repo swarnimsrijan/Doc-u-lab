@@ -29,6 +29,12 @@ pipeline {
                             maven_build(dir: svc, goals: 'verify', archive: 'target/*.jar')
                         }
                     }
+                    if (fileExists('frontend/package.json')) {
+                        builds['frontend'] = {
+                            // Type-check, Vitest unit tests, production build. Needs Node >= 20.19 on the agent.
+                            node_ci(dir: 'frontend', scripts: ['typecheck', 'test', 'build'], archive: 'dist/**')
+                        }
+                    }
                     if (builds.isEmpty()) {
                         error 'No Maven services found'
                     }
