@@ -9,3 +9,7 @@ build/
 
 # OS
 .DS_Store
+
+# Editor and IDE settings
+.idea/
+.vscode/
