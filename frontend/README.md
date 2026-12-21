@@ -15,6 +15,43 @@ npm run e2e          # two browsers co-editing against the running stack (see be
 
 Needs Node >= 20.19.
 
+## Code layout
+
+```
+src/
+  main.ts               app start: error reporting, router, styles
+  app/                  shell: App.vue, AppHeader.vue, router.ts (auth guard, session restore)
+  api/                  HTTP client and response types, one object per service area
+  auth/session.ts       who is signed in; tokens (memory + sessionStorage)
+  collab/               live co-editing protocol (CollabClient), presence, test fake server
+  observability/        error reporting and the CSP
+  shared/               used by every feature
+    ui/                 UiButton, UiAlert, UiTag, UiTabs, UiField, UiEmpty, UiAvatar
+    errors.ts           errorMessage(): API error → text, with per-status/code overrides
+    useAction.ts        busy + error + run() for user-triggered async work
+    format.ts           dates and initials
+  styles/               tokens.css (light + dark variables), base.css, fonts
+  features/             one folder per feature; a feature may use shared/, api/, collab/
+    auth/               sign in, sign up, safe "next" redirect
+    documents/          the document list, new-document form, type/access labels
+    document/           the document page: header, session status, sidebar, useDocument()
+    editor/             CodeMirror + Yjs editor, languages, editor theme
+    comments/ sharing/ versions/ users/
+```
+
+Rules of thumb: views fetch and own state, small components take props and emit events, and
+components style themselves with scoped CSS built only from the variables in
+`styles/tokens.css`. Tests sit next to the code (`*.test.ts`); the e2e uses `data-test` hooks
+rather than classes, so restyling doesn't break it.
+
+## Design
+
+A lab notebook: warm grid paper, ink and a vermilion accent, with a dark "darkroom" theme that
+follows the system setting. Headings use Fraunces, text uses IBM Plex Sans, and labels and the
+editor use IBM Plex Mono. The fonts are bundled from `@fontsource` (OFL), so nothing loads from
+other sites. Each document type has its own colour (the card spine and tag). Animations are
+turned off when the system asks for reduced motion.
+
 ## How it talks to the services
 
 The dev server proxies everything, so the browser only talks to `127.0.0.1:5173`:
