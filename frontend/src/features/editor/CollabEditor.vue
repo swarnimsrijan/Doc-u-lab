@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { basicSetup } from 'codemirror'
-import { Compartment, EditorState, type Extension } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { markdown } from '@codemirror/lang-markdown'
-import { json } from '@codemirror/lang-json'
-import { yaml } from '@codemirror/lang-yaml'
-import { xml } from '@codemirror/lang-xml'
 import { yCollab } from 'y-codemirror.next'
 import type * as Y from 'yjs'
 import type { Awareness } from 'y-protocols/awareness'
-import { CollabClient, type ConnectionState, type SaveState } from '../collab/CollabClient'
-import { peersFrom, type Peer } from '../collab/presence'
-import { accessToken } from '../api/http'
-import type { DocumentType } from '../api/types'
+import { CollabClient, type ConnectionState, type SaveState } from '../../collab/CollabClient'
+import { peersFrom, type Peer } from '../../collab/presence'
+import { accessToken } from '../../api/http'
+import type { DocumentType } from '../../api/types'
+import { languageFor } from './languages'
+import { notebookTheme } from './theme'
 
 const props = defineProps<{
   documentId: string
@@ -37,20 +35,6 @@ let client: CollabClient | null = null
 let lastSave: SaveState = { kind: 'saved', revision: null }
 const saveWaiters: (() => void)[] = []
 
-function language(type: DocumentType): Extension {
-  switch (type) {
-    case 'MARKDOWN':
-    case 'MERMAID':
-      return markdown()
-    case 'JSON':
-      return json()
-    case 'YAML':
-      return yaml()
-    case 'XML':
-      return xml()
-  }
-}
-
 function mountEditor(text: Y.Text, awareness: Awareness, canEdit: boolean) {
   view.value?.destroy()
   if (!host.value) return
@@ -60,7 +44,8 @@ function mountEditor(text: Y.Text, awareness: Awareness, canEdit: boolean) {
       doc: text.toString(),
       extensions: [
         basicSetup,
-        language(props.type),
+        notebookTheme,
+        languageFor(props.type),
         EditorView.lineWrapping,
         editable.of([EditorState.readOnly.of(!canEdit), EditorView.editable.of(canEdit)]),
         yCollab(text, awareness),
@@ -134,3 +119,8 @@ defineExpose({ whenSaved, replaceText })
 <template>
   <div ref="host" class="editor" data-test="editor" />
 </template>
+
+<style scoped>
+.editor { min-height: 62vh; display: grid; }
+.editor :deep(.cm-editor) { min-height: 62vh; }
+</style>

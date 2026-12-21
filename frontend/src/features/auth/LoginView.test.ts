@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import LoginView from './LoginView.vue'
-import { session, signOut } from '../auth/session'
+import { session, signOut } from '../../auth/session'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -66,5 +66,15 @@ describe('LoginView', () => {
     await flushPromises()
     expect(wrapper.find('[role=alert]').text()).toBe('Invalid credentials.')
     expect(session.user).toBeNull()
+  })
+})
+
+describe('safeNextPath', () => {
+  it('keeps same-app paths and rejects other sites', async () => {
+    const { safeNextPath } = await import('./nextPath')
+    expect(safeNextPath('/documents/abc')).toBe('/documents/abc')
+    for (const bad of ['//evil.example', '/\\evil.example', 'https://evil.example', undefined, ['/x']]) {
+      expect(safeNextPath(bad)).toBe('/documents')
+    }
   })
 })
