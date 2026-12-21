@@ -1,0 +1,104 @@
+/*
+ * Design tokens. The look is a lab notebook: warm grid paper, ink, and a vermilion "safety label"
+ * accent; the dark theme is the darkroom version of the same notebook. Components use these
+ * variables only, never raw colours.
+ */
+:root {
+  color-scheme: light dark;
+
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --font-body: 'IBM Plex Sans Variable', 'Helvetica Neue', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Paper and ink */
+  --paper: #f3efe6;
+  --paper-deep: #ebe5d8;
+  --sheet: #fffdf8;
+  --ink: #1c1f22;
+  --ink-soft: #4a4740;
+  --muted: #6b6558;
+  --rule: #ddd5c5;
+  --rule-strong: #c4baa6;
+  --grid: rgb(120 105 80 / 0.09);
+
+  /* Accents */
+  --accent: #b83c15;
+  --accent-ink: #9f3311;
+  --accent-wash: #f8e3d8;
+  --on-accent: #fff;
+  --live: #1d7465;
+  --live-wash: #dcefe9;
+  --warn: #8a5a00;
+  --warn-wash: #fbefd3;
+  --danger: #b3261e;
+  --danger-wash: #fbe4e1;
+  --focus: #1f5fbf;
+
+  /* Document-type spines, like specimen labels */
+  --type-markdown: #b83c15;
+  --type-json: #1d7465;
+  --type-yaml: #7a4fa8;
+  --type-xml: #2f62b5;
+  --type-mermaid: #a7741a;
+
+  /* Syntax colours for the editor */
+  --syn-heading: #1c1f22;
+  --syn-keyword: #9f3311;
+  --syn-string: #1d7465;
+  --syn-number: #7a4fa8;
+  --syn-property: #2f62b5;
+  --syn-comment: #8a8373;
+  --syn-link: #2f62b5;
+  --syn-meta: #a7741a;
+
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 14px;
+  --shadow-sheet: 0 1px 0 rgb(60 45 20 / 0.06), 0 10px 30px -18px rgb(60 45 20 / 0.35);
+  --shadow-lift: 0 2px 0 rgb(60 45 20 / 0.05), 0 18px 40px -22px rgb(60 45 20 / 0.45);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #111518;
+    --paper-deep: #0c0f11;
+    --sheet: #181d21;
+    --ink: #ebe6da;
+    --ink-soft: #c9c2b2;
+    --muted: #a19a8a;
+    --rule: #2b3237;
+    --rule-strong: #3c454b;
+    --grid: rgb(235 230 218 / 0.045);
+
+    --accent: #ff7a45;
+    --accent-ink: #ff9466;
+    --accent-wash: #3a2219;
+    --on-accent: #1a0d06;
+    --live: #5cc9b4;
+    --live-wash: #15302b;
+    --warn: #f0c060;
+    --warn-wash: #33290f;
+    --danger: #ff8a80;
+    --danger-wash: #3b1c1a;
+    --focus: #8ab4ff;
+
+    --type-markdown: #ff7a45;
+    --type-json: #5cc9b4;
+    --type-yaml: #c39bf0;
+    --type-xml: #8ab4ff;
+    --type-mermaid: #f0c060;
+
+    --syn-heading: #ebe6da;
+    --syn-keyword: #ff9466;
+    --syn-string: #5cc9b4;
+    --syn-number: #c39bf0;
+    --syn-property: #8ab4ff;
+    --syn-comment: #7f7a6e;
+    --syn-link: #8ab4ff;
+    --syn-meta: #f0c060;
+
+    --shadow-sheet: 0 1px 0 rgb(0 0 0 / 0.4), 0 14px 34px -20px rgb(0 0 0 / 0.8);
+    --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.4), 0 22px 44px -22px rgb(0 0 0 / 0.9);
+  }
+}

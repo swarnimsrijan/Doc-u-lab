@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { users } from '../api/client'
+import { users } from '../../api/client'
 
 const cache = reactive(new Map<string, string>())
 

@@ -1,16 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { session, setUser, signOut } from './auth/session'
-import { refreshAccessToken } from './api/http'
-import { users } from './api/client'
+import { session, setUser, signOut } from '../auth/session'
+import { refreshAccessToken } from '../api/http'
+import { users } from '../api/client'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', redirect: '/documents' },
-    { path: '/login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
-    { path: '/register', component: () => import('./views/RegisterView.vue'), meta: { public: true } },
-    { path: '/documents', component: () => import('./views/DocumentsView.vue') },
-    { path: '/documents/:id', component: () => import('./views/DocumentView.vue'), props: true },
+    { path: '/login', component: () => import('../features/auth/LoginView.vue'), meta: { public: true } },
+    { path: '/register', component: () => import('../features/auth/RegisterView.vue'), meta: { public: true } },
+    { path: '/documents', component: () => import('../features/documents/DocumentsView.vue') },
+    { path: '/documents/:id', component: () => import('../features/document/DocumentView.vue'), props: true },
     { path: '/:pathMatch(.*)*', redirect: '/documents' },
   ],
 })

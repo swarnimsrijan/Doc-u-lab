@@ -1,0 +1,7 @@
+export { default as UiAlert } from './UiAlert.vue'
+export { default as UiAvatar } from './UiAvatar.vue'
+export { default as UiButton } from './UiButton.vue'
+export { default as UiEmpty } from './UiEmpty.vue'
+export { default as UiField } from './UiField.vue'
+export { default as UiTabs } from './UiTabs.vue'
+export { default as UiTag } from './UiTag.vue'

@@ -1,8 +1,8 @@
 import { createApp } from 'vue'
-import App from './App.vue'
-import { router } from './router'
+import App from './app/App.vue'
+import { router } from './app/router'
 import { setupErrorReporting } from './observability/errorReporting'
-import './style.css'
+import './styles/index.css'
 
 const app = createApp(App)
 setupErrorReporting(app)
