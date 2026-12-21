@@ -31,13 +31,8 @@ defineProps<{ doc: DocumentSummary }>()
 }
 /* The coloured spine, like an index card's tab. */
 .card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--spine); }
-/* Ruled lines on the card face. */
-.card::after {
-  content: ''; position: absolute; inset: auto 0 0 0; height: 2.6rem; pointer-events: none;
-  background: repeating-linear-gradient(transparent 0 12px, var(--rule) 12px 13px); opacity: 0.55;
-}
 .card:hover { transform: translateY(-2px) rotate(-0.25deg); box-shadow: var(--shadow-lift); border-color: var(--rule-strong); }
 .title { font: 540 1.2rem/1.2 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.when { margin-top: auto; position: relative; z-index: 1; font: 0.75rem/1 var(--font-mono); color: var(--muted); }
+.when { margin-top: auto; padding-top: 0.7rem; border-top: 1px dashed var(--rule); font: 0.75rem/1 var(--font-mono); color: var(--muted); }
 </style>

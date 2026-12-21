@@ -54,7 +54,7 @@ function save() {
 
 <style scoped>
 .head { display: flex; flex-direction: column; gap: 0.55rem; }
-.crumbs { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.crumbs { display: flex; gap: 0.45rem; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .crumbs a { color: var(--accent-ink); text-decoration: none; }
 .crumbs a:hover { text-decoration: underline; }
 .title-row h1 { overflow-wrap: anywhere; }

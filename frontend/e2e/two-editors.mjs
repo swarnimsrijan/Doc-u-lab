@@ -47,16 +47,16 @@ async function until(fn, ms = 8000) {
 
   await a.fill('input[name=title]', 'Team notes');
   await a.selectOption('select[name=type]', 'MARKDOWN');
-  await a.click('form.row button[type=submit]');
+  await a.click('[data-test=new-document] button[type=submit]');
   await a.waitForURL(/\/documents\/[0-9a-f-]{36}$/);
   const docUrl = a.url();
   check('alice creates a document', (await a.textContent('[data-test=doc-title]')) === 'Team notes');
   check('alice is live', await until(async () => (await a.textContent('[data-test=connection]')) === 'live'));
 
-  await a.click('nav.tabs button:has-text("Share")');
+  await a.click('[data-test=tab-share]');
   await a.fill('input[name=share-identifier]', bob);
   await a.selectOption('select[name=share-role]', 'EDITOR');
-  await a.click('[data-test=share-panel] button[type=submit]');
+  await a.click('[data-test=share-form] button[type=submit]');
   check('alice shares with bob as editor', await until(async () => (await a.textContent('[data-test=share-panel]')).includes(bob)));
 
   await b.goto(`${BASE}/documents`);
@@ -65,7 +65,7 @@ async function until(fn, ms = 8000) {
   await b.waitForURL(docUrl);
   check('bob is live', await until(async () => (await b.textContent('[data-test=connection]')) === 'live'));
   check('each sees the other present', await until(async () =>
-    (await a.locator(`.avatar[title="${bob}"]`).count()) === 1 && (await b.locator(`.avatar[title="${alice}"]`).count()) === 1));
+    (await a.locator(`[data-test=presence] [title="${bob}"]`).count()) === 1 && (await b.locator(`[data-test=presence] [title="${alice}"]`).count()) === 1));
 
   // Type at the same time in both browsers.
   await a.click('.cm-content'); await b.click('.cm-content');
@@ -83,7 +83,7 @@ async function until(fn, ms = 8000) {
   // Comments
   await b.fill('textarea[name=comment]', 'Can we add a summary?');
   await b.selectOption('select[name=comment-type]', 'DOUBT');
-  await b.click('[data-test=comments-panel] form.stack button[type=submit]');
+  await b.click('[data-test=comment-composer] button[type=submit]');
   check('bob comments', await until(async () => (await b.textContent('[data-test=comments-panel]')).includes('Can we add a summary?')));
   await a.reload();
   check('alice sees the comment with bob\'s name', await until(async () => {
@@ -92,9 +92,9 @@ async function until(fn, ms = 8000) {
 
   // Versions: publish, change, restore for everyone
   check('alice is live again', await until(async () => (await a.textContent('[data-test=connection]')) === 'live'));
-  await a.click('nav.tabs button:has-text("Versions")');
+  await a.click('[data-test=tab-versions]');
   await a.fill('input[name=change-summary]', 'first draft');
-  await a.click('[data-test=versions-panel] button[type=submit]');
+  await a.click('[data-test=publish-form] button[type=submit]');
   check('alice publishes v1', await until(async () => (await a.textContent('[data-test=versions-panel]')).includes('v1')));
   await a.click('.cm-content'); await a.keyboard.press('ControlOrMeta+End'); await a.keyboard.type(' Extra line.', { delay: 10 });
   check('the extra line reaches bob', await until(async () => (await editorText(b)).includes('Extra line.')));

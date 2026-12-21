@@ -45,12 +45,13 @@ defineEmits<{ submit: [] }>()
   padding: 1rem 1.2rem; background: var(--sheet); border: 1px solid var(--rule);
   border-left: 3px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow-sheet);
 }
-.caret { position: relative; display: inline-block; width: 2px; height: 1.1em; vertical-align: text-bottom; background: var(--who); margin-left: 1px; animation: blink 1.1s steps(1) infinite; }
+.caret { position: relative; display: inline-block; width: 2px; height: 1.1em; vertical-align: text-bottom; margin-left: 1px; }
+.caret::before { content: ''; position: absolute; inset: 0; background: var(--who); animation: blink 1.1s steps(1) infinite; }
 .caret b {
   position: absolute; bottom: 100%; left: -1px; padding: 0.05rem 0.3rem; border-radius: 3px 3px 3px 0;
   background: var(--who); color: #fff; font: 600 0.6rem/1.3 var(--font-mono); font-style: normal;
 }
-.late { animation-delay: 0.55s; }
+.late::before { animation-delay: 0.55s; }
 @keyframes blink { 50% { opacity: 0.15; } }
 
 .card {

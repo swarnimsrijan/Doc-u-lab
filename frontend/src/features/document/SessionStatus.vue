@@ -11,7 +11,7 @@ defineProps<{ peers: Peer[]; connection: ConnectionState; saveText: string; save
   <div class="status">
     <span :class="['save', { failed: saveFailed }]" data-test="save-status" aria-live="polite">{{ saveText }}</span>
     <span class="right">
-      <span v-if="peers.length" class="peers" :aria-label="`${peers.length} other ${peers.length === 1 ? 'person' : 'people'} here`">
+      <span v-if="peers.length" class="peers" data-test="presence" :aria-label="`${peers.length} other ${peers.length === 1 ? 'person' : 'people'} here`">
         <UiAvatar v-for="p in peers" :key="p.clientId" :name="p.name" :color="p.color" size="sm" />
       </span>
       <span :class="['pill', connection]"><span class="dot" aria-hidden="true" /><span data-test="connection">{{ connection }}</span></span>

@@ -81,7 +81,7 @@ onMounted(() => run(load, 'Could not load versions.'))
 .publish input { flex: 1; }
 .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
 /* A vertical rule joining the version numbers, like a lab log. */
-.timeline::before { content: ''; position: absolute; left: 1.05rem; top: 0.6rem; bottom: 0.6rem; width: 1px; background: var(--rule-strong); }
+.timeline:has(li + li)::before { content: ''; position: absolute; left: 1.05rem; top: 0.6rem; bottom: 0.6rem; width: 1px; background: var(--rule-strong); }
 .timeline li { position: relative; display: flex; align-items: center; gap: 0.7rem; padding: 0.45rem 0; }
 .num {
   position: relative; flex: none; width: 2.1rem; text-align: center; padding: 0.2rem 0;
