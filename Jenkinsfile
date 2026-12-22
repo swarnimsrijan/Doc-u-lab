@@ -19,6 +19,14 @@ pipeline {
     }
 
     stages {
+        // Shared libraries first: services depend on them through the local Maven repository.
+        stage('Shared libraries') {
+            when { expression { fileExists('libs/doculab-events/pom.xml') } }
+            steps {
+                maven_build(dir: 'libs/doculab-events', goals: 'install')
+            }
+        }
+
         stage('Build and test') {
             steps {
                 script {
