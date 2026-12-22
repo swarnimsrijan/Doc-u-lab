@@ -52,6 +52,12 @@ editor use IBM Plex Mono. The fonts are bundled from `@fontsource` (OFL), so not
 other sites. Each document type has its own colour (the card spine and tag). Animations are
 turned off when the system asks for reduced motion.
 
+## Notifications
+
+The bell in the header shows the unread count (refreshed every 30 s while the tab is visible) and
+opens the latest 20. Opening one marks it read and goes to its document. If notification-service
+isn't running, the bell is hidden rather than showing errors.
+
 ## How it talks to the services
 
 The dev server proxies everything, so the browser only talks to `127.0.0.1:5173`:
@@ -61,10 +67,11 @@ The dev server proxies everything, so the browser only talks to `127.0.0.1:5173`
 | `/api/v1/auth`, `/api/v1/users`, `/api/v1/admin` | user-service (8081) |
 | `/api/v1/documents/{id}/comments` | comment-service (8083) |
 | `/api/v1/documents` | document-service (8082) |
+| `/api/v1/notifications` | notification-service (8085) |
 | `/ws` (WebSocket) | collaboration-service (8084) |
 
-Override targets with `USER_SERVICE_URL`, `DOCUMENT_SERVICE_URL`, `COMMENT_SERVICE_URL` and
-`COLLAB_SERVICE_URL`. REST calls drop the `Origin` header in the proxy, because they're
+Override targets with `USER_SERVICE_URL`, `DOCUMENT_SERVICE_URL`, `COMMENT_SERVICE_URL`,
+`NOTIFICATION_SERVICE_URL` and `COLLAB_SERVICE_URL`. REST calls drop the `Origin` header in the proxy, because they're
 same-origin for the browser and the services use bearer tokens rather than cookies. The WebSocket
 keeps it, since collaboration-service checks it.
 

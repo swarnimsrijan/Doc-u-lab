@@ -1,5 +1,6 @@
 import { api, download } from './http'
 import type {
+  AppNotification,
   AuthResponse,
   Collaborator,
   CommentNode,
@@ -7,6 +8,7 @@ import type {
   DocumentDetail,
   DocumentSummary,
   DocumentType,
+  MarkReadResult,
   Page,
   ShareRole,
   User,
@@ -71,4 +73,11 @@ export const comments = {
     }),
   remove: (id: string, commentId: string) =>
     api<void>(`/api/v1/documents/${enc(id)}/comments/${enc(commentId)}`, { method: 'DELETE' }),
+}
+
+export const notifications = {
+  list: (page = 0, size = 20) => api<Page<AppNotification>>(`/api/v1/notifications?page=${page}&size=${size}`),
+  unreadCount: async () => (await api<{ unread: number }>('/api/v1/notifications/unread-count')).unread,
+  markRead: (id: string) => api<MarkReadResult>(`/api/v1/notifications/${enc(id)}/read`, { method: 'POST' }),
+  markAllRead: () => api<MarkReadResult>('/api/v1/notifications/read-all', { method: 'POST' }),
 }

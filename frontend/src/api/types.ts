@@ -51,6 +51,27 @@ export interface Page<T> {
   totalPages: number
 }
 
+export type NotificationType = 'DOCUMENT_SHARED' | 'COMMENT_ADDED' | 'COMMENT_REPLY' | 'MENTION'
+
+/** One in-app notification (notification-service). */
+export interface AppNotification {
+  notificationId: string
+  type: NotificationType
+  actorId: string | null
+  actorName: string | null
+  documentId: string | null
+  documentTitle: string | null
+  commentId: string | null
+  excerpt: string | null
+  createdAt: string
+  read: boolean
+}
+
+export interface MarkReadResult {
+  marked: number
+  unread: number
+}
+
 export interface Collaborator {
   userId: string
   access: AccessLevel
