@@ -3,7 +3,9 @@
 #   docker-compose up -d                                  # Postgres only
 #   docker-compose --profile observability up -d --build  # + Prometheus (9090) and Grafana (3000)
 #   docker-compose --profile crash-reporting up -d        # + GlitchTip (8100), Sentry-compatible
-# Host ports can be changed with PROMETHEUS_PORT, GRAFANA_PORT and GLITCHTIP_PORT.
+#   docker-compose --profile events up -d                 # + Kafka (9092, SASL) and Mailpit (SMTP 1025, UI 8025)
+# Host ports can be changed with PROMETHEUS_PORT, GRAFANA_PORT, GLITCHTIP_PORT, KAFKA_PORT,
+# MAILPIT_SMTP_PORT and MAILPIT_UI_PORT.
 services:
   postgres:
     image: postgres:17-alpine
@@ -12,7 +14,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: doculab
       # One database per service, created on first start.
-      DOCULAB_DATABASES: user_service,document_service,comment_service,glitchtip
+      DOCULAB_DATABASES: user_service,document_service,comment_service,notification_service,glitchtip
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -102,6 +104,71 @@ services:
     profiles: [crash-reporting]
     image: valkey/valkey:9.2.2-alpine
 
+  # Event bus. Single-node KRaft broker; clients log in with SASL/PLAIN as `doculab`.
+  # Topics aren't auto-created: each service declares the topics it owns.
+  kafka:
+    profiles: [events]
+    image: apache/kafka:4.4.0
+    # The JAAS file holds the password, so it's written at start-up from the environment.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        case "$${KAFKA_PASSWORD:-}" in
+          ""|change-me) echo "kafka: set KAFKA_PASSWORD in .env (openssl rand -hex 24)" >&2; exit 1 ;;
+        esac
+        umask 077
+        printf 'KafkaServer {\n  org.apache.kafka.common.security.plain.PlainLoginModule required\n  username="doculab" password="%s"\n  user_doculab="%s";\n};\n' "$$KAFKA_PASSWORD" "$$KAFKA_PASSWORD" > /tmp/kafka_server_jaas.conf
+        unset KAFKA_PASSWORD
+        export KAFKA_OPTS="-Djava.security.auth.login.config=/tmp/kafka_server_jaas.conf"
+        exec /etc/kafka/docker/run
+    environment:
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
+      CLUSTER_ID: doculab-local-kafka-01
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: SASL_PLAINTEXT://:9092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: SASL_PLAINTEXT://localhost:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,SASL_PLAINTEXT:SASL_PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: SASL_PLAINTEXT
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    ports:
+      - "127.0.0.1:${KAFKA_PORT:-9092}:9092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+  # Catches outgoing email locally. SMTP and the web UI both require a login.
+  mailpit:
+    profiles: [events]
+    image: axllent/mailpit:v1.35.1
+    entrypoint:
+      - sh
+      - -c
+      - |
+        case "$${MAILPIT_PASSWORD:-}" in
+          ""|change-me) echo "mailpit: set MAILPIT_PASSWORD in .env (openssl rand -hex 24)" >&2; exit 1 ;;
+        esac
+        export MP_UI_AUTH="doculab:$$MAILPIT_PASSWORD" MP_SMTP_AUTH="doculab:$$MAILPIT_PASSWORD"
+        unset MAILPIT_PASSWORD
+        exec /mailpit
+    environment:
+      MAILPIT_PASSWORD: ${MAILPIT_PASSWORD:-}
+      # Plain-text SMTP login is only acceptable because the port is bound to 127.0.0.1.
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: 1000
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+
 configs:
   # Inlined rather than bind-mounted so it works when Docker can't see this directory.
   create-databases:
@@ -118,3 +185,4 @@ volumes:
   prometheus-data:
   grafana-data:
   glitchtip-uploads:
+  kafka-data:
