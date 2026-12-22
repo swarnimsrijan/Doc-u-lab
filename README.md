@@ -7,6 +7,7 @@ a colloborative document creator
 | `document-service` | 8082 | documents, sharing, versions |
 | `comment-service` | 8083 | threaded comments |
 | `collaboration-service` | 8084 | real-time co-editing (Yjs over WebSocket) |
+| `notification-service` | 8085 | in-app notifications (shares, comments, mentions) |
 | `frontend` | 5173 | web UI (Vue) |
 
 Everything listens on `127.0.0.1` only.
