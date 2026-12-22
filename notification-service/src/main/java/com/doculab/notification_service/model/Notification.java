@@ -16,8 +16,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * One in-app notification for one recipient. Display fields (actor name, document title, excerpt)
- * are copied when it is created, so the list renders without asking other services.
+ * One in-app notification for one recipient. The document title and excerpt are copied when it is
+ * created; the actor's name is looked up when listing, so it is always current.
  */
 @Entity
 @Table(name = "notifications")
@@ -41,13 +41,10 @@ public class Notification {
     @Column(name = "actor_id", updatable = false)
     private UUID actorId;
 
-    @Column(name = "actor_name", updatable = false, length = 25)
-    private String actorName;
-
     @Column(name = "document_id", updatable = false)
     private UUID documentId;
 
-    @Column(name = "document_title", updatable = false, length = 200)
+    @Column(name = "document_title", updatable = false, length = 255)
     private String documentTitle;
 
     @Column(name = "comment_id", updatable = false)

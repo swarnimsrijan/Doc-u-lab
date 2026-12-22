@@ -26,9 +26,9 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     /** Inserts unless this event already notified this recipient; returns the rows inserted (0 or 1). */
     @Modifying
     @Query(nativeQuery = true, value = """
-            INSERT INTO notifications (notification_id, recipient_id, type, actor_id, actor_name, document_id,
+            INSERT INTO notifications (notification_id, recipient_id, type, actor_id, document_id,
                                        document_title, comment_id, excerpt, source_event_id, created_at, read_at)
-            VALUES (:#{#n.notificationId}, :#{#n.recipientId}, :#{#n.type.name()}, :#{#n.actorId}, :#{#n.actorName},
+            VALUES (:#{#n.notificationId}, :#{#n.recipientId}, :#{#n.type.name()}, :#{#n.actorId},
                     :#{#n.documentId}, :#{#n.documentTitle}, :#{#n.commentId}, :#{#n.excerpt},
                     :#{#n.sourceEventId}, :#{#n.createdAt}, NULL)
             ON CONFLICT (source_event_id, recipient_id) DO NOTHING

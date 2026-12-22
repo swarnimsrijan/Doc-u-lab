@@ -7,12 +7,13 @@ public final class NotificationMapper {
 
     private NotificationMapper() {}
 
-    public static NotificationResponse toResponse(Notification n) {
+    /** {@code actorName} is the actor's current username, or null if unknown. */
+    public static NotificationResponse toResponse(Notification n, String actorName) {
         return NotificationResponse.builder()
                 .notificationId(n.getNotificationId())
                 .type(n.getType())
                 .actorId(n.getActorId())
-                .actorName(n.getActorName())
+                .actorName(actorName)
                 .documentId(n.getDocumentId())
                 .documentTitle(n.getDocumentTitle())
                 .commentId(n.getCommentId())

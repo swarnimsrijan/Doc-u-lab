@@ -1,6 +1,7 @@
 package com.doculab.notification_service.service.impl;
 
 import com.doculab.notification_service.dao.NotificationDao;
+import com.doculab.notification_service.dao.UserDirectoryDao;
 import com.doculab.notification_service.dto.request.MarkReadRequest;
 import com.doculab.notification_service.dto.request.NotificationQuery;
 import com.doculab.notification_service.dto.response.MarkReadResponse;
@@ -13,6 +14,7 @@ import com.doculab.notification_service.model.Notification;
 import com.doculab.notification_service.security.AuthenticatedUser;
 import com.doculab.notification_service.service.NotificationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,14 +22,17 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class NotificationServiceImpl implements NotificationService {
 
     private final NotificationDao notifications;
+    private final UserDirectoryDao directory;
     private final Clock clock;
 
     @Override
@@ -46,9 +51,11 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<NotificationResponse> list(AuthenticatedUser user, NotificationQuery query) {
-        return PageResponse.of(notifications
-                .findForRecipient(user.userId(), query.unreadOnly(), query.page(), query.size())
-                .map(NotificationMapper::toResponse));
+        Page<Notification> page = notifications.findForRecipient(user.userId(), query.unreadOnly(), query.page(), query.size());
+        Map<UUID, String> names = directory.usernames(page.getContent().stream()
+                .map(Notification::getActorId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        return PageResponse.of(page.map(n -> NotificationMapper.toResponse(n,
+                n.getActorId() == null ? null : names.get(n.getActorId()))));
     }
 
     @Override
