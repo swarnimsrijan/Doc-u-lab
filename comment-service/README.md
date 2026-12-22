@@ -26,6 +26,14 @@ fails with 503 (fail closed).
 
 Types: `BUG`, `CONFLICT`, `DOUBT`, `SUGGESTION`. Text up to 5000 characters; threads nest up to 50 levels.
 
+## Events
+
+New comments and replies are announced through the transactional outbox (`libs/doculab-events`;
+contract in `KafkaTopics.md`): `comment.created` and `comment.replied`, keyed by the document
+id. They carry an excerpt (280 characters) and the mentioned `@usernames`, never the whole text.
+Settings are the same as document-service's (`EVENTS_ENABLED`, `KAFKA_BOOTSTRAP_SERVERS`,
+`KAFKA_PASSWORD`). Build `libs/doculab-events` first.
+
 ## Test
 
 ```sh

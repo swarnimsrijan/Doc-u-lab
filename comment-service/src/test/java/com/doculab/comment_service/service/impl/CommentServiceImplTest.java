@@ -12,6 +12,7 @@ import com.doculab.comment_service.exceptions.ApiException;
 import com.doculab.comment_service.repository.CommentRepository;
 import com.doculab.comment_service.security.AuthenticatedUser;
 import org.junit.jupiter.api.BeforeEach;
+import com.doculab.comment_service.service.CommentEventService;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -27,7 +28,8 @@ class CommentServiceImplTest {
 
     private final CommentRepository repository = mock(CommentRepository.class);
     private final DocumentAccessClient documents = mock(DocumentAccessClient.class);
-    private final CommentServiceImpl service = new CommentServiceImpl(repository, documents);
+    private final CommentEventService events = mock(CommentEventService.class);
+    private final CommentServiceImpl service = new CommentServiceImpl(repository, documents, events);
     private final UUID doc = UUID.randomUUID();
     private final AuthenticatedUser alice = new AuthenticatedUser(UUID.randomUUID(), "alice", false, "t1");
     private final AuthenticatedUser bob = new AuthenticatedUser(UUID.randomUUID(), "bob", false, "t2");
