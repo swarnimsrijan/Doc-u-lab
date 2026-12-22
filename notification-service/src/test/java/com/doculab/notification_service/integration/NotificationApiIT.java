@@ -49,11 +49,13 @@ class NotificationApiIT {
     @BeforeEach
     void clean() {
         jdbc.update("DELETE FROM notifications");
+        jdbc.update("DELETE FROM known_users");
+        jdbc.update("INSERT INTO known_users (user_id, username, email, updated_at) VALUES (?, 'bob', 'bob@example.com', now())", bobId);
     }
 
     Notification draft(UUID recipient, String excerpt, UUID eventId) {
         return Notification.builder().recipientId(recipient).type(NotificationType.COMMENT_ADDED)
-                .actorId(bobId).actorName("bob").documentId(UUID.randomUUID()).documentTitle("Plan")
+                .actorId(bobId).documentId(UUID.randomUUID()).documentTitle("Plan")
                 .commentId(UUID.randomUUID()).excerpt(excerpt).sourceEventId(eventId).build();
     }
 

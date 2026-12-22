@@ -44,6 +44,8 @@ Rules:
 - Topics have 3 partitions locally. The service that owns a topic creates it on start-up
   (the broker doesn't auto-create topics). Consumers send messages they can't process to
   `<topic>.DLT`.
+- notification-service consumes every topic above (group `notification-service`) and creates the
+  `.DLT` topics for them.
 - Local Kafka requires SASL/PLAIN as `doculab` with `KAFKA_PASSWORD` (see `compose.yaml`).
 
 ## User Service

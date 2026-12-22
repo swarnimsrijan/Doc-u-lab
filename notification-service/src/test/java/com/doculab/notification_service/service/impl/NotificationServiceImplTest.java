@@ -1,6 +1,7 @@
 package com.doculab.notification_service.service.impl;
 
 import com.doculab.notification_service.dao.NotificationDao;
+import com.doculab.notification_service.dao.UserDirectoryDao;
 import com.doculab.notification_service.dto.request.MarkReadRequest;
 import com.doculab.notification_service.dto.request.NotificationQuery;
 import com.doculab.notification_service.exceptions.ApiException;
@@ -29,7 +30,7 @@ class NotificationServiceImplTest {
     static final Instant NOW = Instant.parse("2026-12-22T10:00:00Z");
 
     final NotificationDao dao = mock(NotificationDao.class);
-    final NotificationServiceImpl service = new NotificationServiceImpl(dao, Clock.fixed(NOW, ZoneOffset.UTC));
+    final NotificationServiceImpl service = new NotificationServiceImpl(dao, mock(UserDirectoryDao.class), Clock.fixed(NOW, ZoneOffset.UTC));
     final AuthenticatedUser alice = new AuthenticatedUser(UUID.randomUUID(), "alice", false);
 
     @Test
