@@ -52,6 +52,21 @@ Types: `JSON`, `YAML`, `XML` (validated: XML without DTDs/entities, YAML plain d
 Access levels: READER < EDITOR < OWNER < ADMIN (platform admins can do everything an owner can).
 Callers with no access get 404, not 403, so document ids can't be probed.
 
+## Events
+
+Changes are announced on Kafka through the transactional outbox (`libs/doculab-events`;
+contract in `KafkaTopics.md`): `document.created`, `document.updated` (renames),
+`document.shared` (a new share or a changed role), `document.access.revoked` and
+`document.deleted`, all keyed by the document id. Content is never sent.
+
+| Variable | Default | |
+|---|---|---|
+| `EVENTS_ENABLED` | `false` | publish to Kafka; when off, events wait in `outbox_events` |
+| `KAFKA_BOOTSTRAP_SERVERS` | `127.0.0.1:9092` | |
+| `KAFKA_PASSWORD` | empty | SASL/PLAIN password for user `doculab` (from `.env`) |
+
+Build `libs/doculab-events` first (`./mvnw install` there), since this service depends on it.
+
 ## Test
 
 ```sh
