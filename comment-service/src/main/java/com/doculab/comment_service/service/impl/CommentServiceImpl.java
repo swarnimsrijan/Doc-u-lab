@@ -11,6 +11,7 @@ import com.doculab.comment_service.enums.AccessLevel;
 import com.doculab.comment_service.exceptions.Errors;
 import com.doculab.comment_service.repository.CommentRepository;
 import com.doculab.comment_service.security.AuthenticatedUser;
+import com.doculab.comment_service.service.CommentEventService;
 import com.doculab.comment_service.service.CommentService;
 import com.doculab.comment_service.service.CommentTree;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,7 @@ public class CommentServiceImpl implements CommentService {
 
     private final CommentRepository comments;
     private final DocumentAccessClient documents;
+    private final CommentEventService events;
 
     @Override
     @Transactional(readOnly = true)
@@ -57,6 +59,7 @@ public class CommentServiceImpl implements CommentService {
         comment.setTargetUserId(request.targetUserId());
         comment.setText(request.text().trim());
         comment = comments.saveAndFlush(comment);
+        events.created(comment);
         log.info("Comment {} on document {} by {}", comment.getCommentId(), documentId, user.userId());
         return CommentTree.toNode(comment, List.of());
     }
@@ -83,6 +86,7 @@ public class CommentServiceImpl implements CommentService {
         reply.setTargetUserId(parent.getCommenterId());
         reply.setText(request.text().trim());
         reply = comments.saveAndFlush(reply);
+        events.replied(reply, parent);
         return CommentTree.toNode(reply, List.of());
     }
 

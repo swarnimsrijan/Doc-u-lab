@@ -26,8 +26,8 @@ Every message is JSON with the same envelope. The record key is the `documentId`
 | `document.shared` | document-service | `documentId`, `userId`, `access` (`READER`/`EDITOR`), `title` |
 | `document.access.revoked` | document-service | `documentId`, `userId` |
 | `document.deleted` | document-service | `documentId` |
-| `comment.created` | comment-service | `documentId`, `commentId`, `commenterId`, `type`, `excerpt`, `mentions` |
-| `comment.replied` | comment-service | as `comment.created`, plus `parentId`, `parentAuthorId` |
+| `comment.created` | comment-service | `documentId`, `commentId`, `commenterId`, `type`, `targetUserId` (who it's addressed to, or null), `excerpt`, `mentions` (lower-cased usernames) |
+| `comment.replied` | comment-service | `documentId`, `commentId`, `parentId`, `parentAuthorId`, `commenterId`, `type`, `excerpt`, `mentions` |
 
 Rules:
 
