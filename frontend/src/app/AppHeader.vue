@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { session, signOut } from '../auth/session'
 import { colorFor } from '../collab/presence'
 import { UiAvatar, UiButton } from '../shared/ui'
+import NotificationBell from '../features/notifications/NotificationBell.vue'
 
 const router = useRouter()
 const me = computed(() => session.user)
@@ -24,6 +25,7 @@ function logout() {
       <span class="word">Doc<span class="dash">-u-</span>lab</span>
     </RouterLink>
     <nav v-if="me" class="user" aria-label="Account">
+      <NotificationBell :key="me.userId" />
       <UiAvatar :name="me.username" :color="colorFor(me.userId)" size="sm" />
       <span class="name" data-test="whoami">{{ me.username }}</span>
       <UiButton variant="ghost" size="sm" @click="logout">Sign out</UiButton>
