@@ -1,4 +1,4 @@
-package com.doculab.comment_service.service;
+package com.doculab.comment_service.service.impl;
 
 import com.doculab.comment_service.client.DocumentAccessClient;
 import com.doculab.comment_service.client.DocumentAccessClient.DocumentAccess;
@@ -23,11 +23,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-class CommentServiceTest {
+class CommentServiceImplTest {
 
     private final CommentRepository repository = mock(CommentRepository.class);
     private final DocumentAccessClient documents = mock(DocumentAccessClient.class);
-    private final CommentService service = new CommentService(repository, documents);
+    private final CommentServiceImpl service = new CommentServiceImpl(repository, documents);
     private final UUID doc = UUID.randomUUID();
     private final AuthenticatedUser alice = new AuthenticatedUser(UUID.randomUUID(), "alice", false, "t1");
     private final AuthenticatedUser bob = new AuthenticatedUser(UUID.randomUUID(), "bob", false, "t2");
@@ -90,7 +90,7 @@ class CommentServiceTest {
 
     @Test
     void repliesAreDepthLimitedAndNotAllowedOnDeletedComments() {
-        Comment deep = existing(bob, CommentService.MAX_DEPTH);
+        Comment deep = existing(bob, CommentServiceImpl.MAX_DEPTH);
         assertThatThrownBy(() -> service.reply(alice, doc, deep.getCommentId(), new ReplyRequest("x", null)))
                 .extracting(e -> ((ApiException) e).getErrorCode()).isEqualTo("THREAD_TOO_DEEP");
 
