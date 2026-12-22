@@ -1,4 +1,50 @@
 # Kafka Topics (Event-Driven Architecture)
+
+The full list below is the plan. The **contract** section describes what is implemented.
+
+## Contract (implemented)
+
+Every message is JSON with the same envelope. The record key is the `documentId` (or the
+`userId` for `user.*`), so events about one document stay in order.
+
+```json
+{
+  "eventId": "6f1c…",                 // UUID, unique per event: consumers use it to drop duplicates
+  "type": "comment.created",          // same as the topic
+  "version": 1,                       // bumped only for breaking changes to `data`
+  "occurredAt": "2026-12-22T07:00:00Z",
+  "actorId": "2b9e…",                 // who caused it (null for system events)
+  "data": { }
+}
+```
+
+| Topic | Producer | `data` (v1) |
+|---|---|---|
+| `user.registered` | user-service | `userId`, `username`, `email` |
+| `document.created` | document-service | `documentId`, `ownerId`, `title`, `type` |
+| `document.updated` | document-service | `documentId`, `title` (renames only, not every edit) |
+| `document.shared` | document-service | `documentId`, `userId`, `access` (`READER`/`EDITOR`), `title` |
+| `document.access.revoked` | document-service | `documentId`, `userId` |
+| `document.deleted` | document-service | `documentId` |
+| `comment.created` | comment-service | `documentId`, `commentId`, `commenterId`, `type`, `excerpt`, `mentions` |
+| `comment.replied` | comment-service | as `comment.created`, plus `parentId`, `parentAuthorId` |
+
+Rules:
+
+- **Delivery is at least once.** Producers use a transactional outbox: the event is saved
+  in the same database transaction as the change, then a relay publishes it and retries
+  until Kafka accepts it. Consumers must be idempotent (they drop repeated `eventId`s).
+- **Keep data small.** Comments carry an `excerpt` (up to 280 characters) and the
+  `@usernames` they mention, never the whole text. Document content is never sent.
+  `user.registered` carries an email address because notifications need it; only
+  notification-service reads that topic.
+- **Additive changes are fine** (consumers ignore unknown fields). Removing or renaming a
+  field means a new `version`.
+- Topics have 3 partitions locally. The service that owns a topic creates it on start-up
+  (the broker doesn't auto-create topics). Consumers send messages they can't process to
+  `<topic>.DLT`.
+- Local Kafka requires SASL/PLAIN as `doculab` with `KAFKA_PASSWORD` (see `compose.yaml`).
+
 ## User Service
 - user.registered
 - user.blocked
@@ -12,6 +58,7 @@
 - document.version.created
 - document.segment.updated
 - document.shared
+- document.access.revoked
 - document.access.requested
 - document.access.granted
 
