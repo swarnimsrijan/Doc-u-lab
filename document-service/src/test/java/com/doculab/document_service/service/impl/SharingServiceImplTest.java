@@ -9,6 +9,7 @@ import com.doculab.document_service.repository.DocumentPermissionRepository;
 import com.doculab.document_service.security.AuthenticatedUser;
 import com.doculab.document_service.service.DocumentAccessService;
 import org.junit.jupiter.api.BeforeEach;
+import com.doculab.document_service.service.DocumentEventService;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -23,7 +24,8 @@ class SharingServiceImplTest {
 
     private final DocumentAccessService access = mock(DocumentAccessService.class);
     private final DocumentPermissionRepository permissions = mock(DocumentPermissionRepository.class);
-    private final SharingServiceImpl sharing = new SharingServiceImpl(access, permissions);
+    private final DocumentEventService events = mock(DocumentEventService.class);
+    private final SharingServiceImpl sharing = new SharingServiceImpl(access, permissions, events);
 
     private final AuthenticatedUser owner = new AuthenticatedUser(UUID.randomUUID(), "owner", false);
     private final UUID bob = UUID.randomUUID();

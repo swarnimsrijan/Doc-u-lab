@@ -20,6 +20,7 @@ import com.doculab.document_service.repository.DocumentRepository;
 import com.doculab.document_service.security.AuthenticatedUser;
 import com.doculab.document_service.service.DocumentAccessService;
 import com.doculab.document_service.service.DocumentAccessService.Access;
+import com.doculab.document_service.service.DocumentEventService;
 import com.doculab.document_service.service.DocumentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +43,7 @@ public class DocumentServiceImpl implements DocumentService {
     private final DocumentAccessService access;
     private final ContentValidator validator;
     private final MemeNameGenerator memeNames;
+    private final DocumentEventService events;
 
     @Override
     @Transactional
@@ -65,6 +67,7 @@ public class DocumentServiceImpl implements DocumentService {
         body.setUpdatedAt(Instant.now());
         body = contents.saveAndFlush(body);
 
+        events.created(document, user.userId());
         log.info("Document {} ({}) created by {}", document.getDocumentId(), document.getDocumentType(), user.userId());
         return DocumentMapper.toResponse(document, body, AccessLevel.OWNER);
     }
@@ -105,8 +108,12 @@ public class DocumentServiceImpl implements DocumentService {
     public DocumentResponse rename(AuthenticatedUser user, UUID documentId, RenameDocumentRequest request) {
         Access granted = access.require(documentId, user, AccessLevel.OWNER);
         Document document = granted.document();
+        String previousTitle = document.getTitle();
         document.setTitle(request.title().trim());
         document = documents.saveAndFlush(document);
+        if (!previousTitle.equals(document.getTitle())) {
+            events.renamed(document, user.userId());
+        }
         return DocumentMapper.toResponse(document, loadContent(documentId), granted.level());
     }
 
@@ -116,6 +123,7 @@ public class DocumentServiceImpl implements DocumentService {
         Document document = access.require(documentId, user, AccessLevel.OWNER).document();
         document.setDeletedAt(Instant.now());
         documents.saveAndFlush(document);
+        events.deleted(documentId, user.userId());
         log.info("Document {} deleted by {}", documentId, user.userId());
     }
 

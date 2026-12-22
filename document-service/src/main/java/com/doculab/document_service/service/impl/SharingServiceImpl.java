@@ -9,6 +9,7 @@ import com.doculab.document_service.exceptions.Errors;
 import com.doculab.document_service.repository.DocumentPermissionRepository;
 import com.doculab.document_service.security.AuthenticatedUser;
 import com.doculab.document_service.service.DocumentAccessService;
+import com.doculab.document_service.service.DocumentEventService;
 import com.doculab.document_service.service.SharingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +27,7 @@ public class SharingServiceImpl implements SharingService {
 
     private final DocumentAccessService access;
     private final DocumentPermissionRepository permissions;
+    private final DocumentEventService events;
 
     @Override
     @Transactional(readOnly = true)
@@ -53,9 +55,14 @@ public class SharingServiceImpl implements SharingService {
                     p.setUserId(targetUserId);
                     return p;
                 });
+        // Only a new share or a changed role is news; re-sending the same role isn't.
+        boolean changed = permission.getPermissionId() == null || permission.getRole() != role;
         permission.setRole(role);
         permission.setGrantedBy(user.userId());
         permission = permissions.saveAndFlush(permission);
+        if (changed) {
+            events.shared(document, targetUserId, role, user.userId());
+        }
         log.info("Document {} shared with {} as {} by {}", documentId, targetUserId, role, user.userId());
         return toResponse(permission);
     }
@@ -68,6 +75,7 @@ public class SharingServiceImpl implements SharingService {
         DocumentPermission permission = permissions.findByDocumentIdAndUserId(documentId, targetUserId)
                 .orElseThrow(Errors::shareNotFound);
         permissions.delete(permission);
+        events.accessRevoked(documentId, targetUserId, user.userId());
         log.info("Share of document {} for {} removed by {}", documentId, targetUserId, user.userId());
     }
 

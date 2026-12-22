@@ -13,6 +13,7 @@ import com.doculab.document_service.repository.DocumentContentRepository;
 import com.doculab.document_service.repository.DocumentRepository;
 import com.doculab.document_service.security.AuthenticatedUser;
 import com.doculab.document_service.service.impl.DocumentServiceImpl;
+import com.doculab.document_service.service.DocumentEventService;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -31,7 +32,8 @@ class DocumentServiceImplTest {
     private final DocumentAccessService access = mock(DocumentAccessService.class);
     private final ContentValidator validator = mock(ContentValidator.class);
     private final MemeNameGenerator memeNames = mock(MemeNameGenerator.class);
-    private final DocumentServiceImpl service = new DocumentServiceImpl(documents, contents, access, validator, memeNames);
+    private final DocumentEventService events = mock(DocumentEventService.class);
+    private final DocumentServiceImpl service = new DocumentServiceImpl(documents, contents, access, validator, memeNames, events);
     private final AuthenticatedUser user = new AuthenticatedUser(UUID.randomUUID(), "alice", false);
 
     @Test
