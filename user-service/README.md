@@ -37,6 +37,22 @@ A block or role change reaches the user's *access* token only when it is next re
 ADMIN when they register. Admins can't block or demote themselves.
 Other services verify access tokens with the same `JWT_SECRET` and issuer `doculab-user-service`.
 
+## Events
+
+Account changes are announced on Kafka through the transactional outbox (`libs/doculab-events`;
+contract in `KafkaTopics.md`): `user.registered` and `user.updated` (username or email changed;
+carries the current values of both), keyed by the user id. They carry the email address because
+notification-service needs it; passwords and hashes are never sent. Unchanged or refused updates
+send nothing.
+
+| Variable | Default | |
+|---|---|---|
+| `EVENTS_ENABLED` | `false` | publish to Kafka; when off, events wait in `outbox_events` |
+| `KAFKA_BOOTSTRAP_SERVERS` | `127.0.0.1:9092` | |
+| `KAFKA_PASSWORD` | empty | SASL/PLAIN password for user `doculab` (from `.env`) |
+
+Build `libs/doculab-events` first (`./mvnw install` there), since this service depends on it.
+
 ## Test
 
 ```sh

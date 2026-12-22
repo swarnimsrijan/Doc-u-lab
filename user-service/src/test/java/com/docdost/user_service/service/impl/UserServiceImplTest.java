@@ -9,6 +9,7 @@ import com.docdost.user_service.exceptions.types.IncorrectPasswordException;
 import com.docdost.user_service.exceptions.types.UserNotFoundException;
 import com.docdost.user_service.exceptions.types.UsernameAlreadyUsedException;
 import com.docdost.user_service.repository.UserRepository;
+import com.docdost.user_service.service.UserEventService;
 import com.docdost.user_service.support.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,8 @@ class UserServiceImplTest {
 
     private final UserRepository repository = mock(UserRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final UserServiceImpl service = new UserServiceImpl(repository, encoder);
+    private final UserEventService userEvents = mock(UserEventService.class);
+    private final UserServiceImpl service = new UserServiceImpl(repository, encoder, userEvents);
     private User alice;
 
     @BeforeEach
@@ -62,6 +64,16 @@ class UserServiceImplTest {
     void updateUsername() {
         assertThat(service.updateUsername(alice.getUserId(), new UsernameUpdateRequest("alice_2")).getUsername())
                 .isEqualTo("alice_2");
+        verify(userEvents).updated(alice);
+    }
+
+    @Test
+    void unchangedUsernameOrEmailSavesNothingAndAnnouncesNothing() {
+        service.updateUsername(alice.getUserId(), new UsernameUpdateRequest(" alice "));
+        service.updateEmail(alice.getUserId(), new EmailUpdateRequest("Alice@Example.com", "right"));
+
+        verify(repository, never()).saveAndFlush(any());
+        verifyNoInteractions(userEvents);
     }
 
     @Test
@@ -70,6 +82,7 @@ class UserServiceImplTest {
 
         assertThatThrownBy(() -> service.updateUsername(alice.getUserId(), new UsernameUpdateRequest("bob")))
                 .isInstanceOf(UsernameAlreadyUsedException.class);
+        verifyNoInteractions(userEvents);
     }
 
     @Test
@@ -87,6 +100,7 @@ class UserServiceImplTest {
 
         assertThatThrownBy(() -> service.updateEmail(alice.getUserId(), new EmailUpdateRequest("x@example.com", "wrong")))
                 .isInstanceOf(IncorrectPasswordException.class);
+        verify(userEvents, times(1)).updated(alice);
     }
 
     @Test
@@ -105,6 +119,7 @@ class UserServiceImplTest {
 
         assertThat(alice.getPassword()).isEqualTo("hashed-new");
         assertThat(alice.getTokenVersion()).isEqualTo(before + 1);
+        verifyNoInteractions(userEvents);
     }
 
     @Test

@@ -21,6 +21,7 @@ Every message is JSON with the same envelope. The record key is the `documentId`
 | Topic | Producer | `data` (v1) |
 |---|---|---|
 | `user.registered` | user-service | `userId`, `username`, `email` |
+| `user.updated` | user-service | `userId`, `username`, `email` (the current values, sent when either changes) |
 | `document.created` | document-service | `documentId`, `ownerId`, `title`, `type` |
 | `document.updated` | document-service | `documentId`, `title` (renames only, not every edit) |
 | `document.shared` | document-service | `documentId`, `userId`, `access` (`READER`/`EDITOR`), `title` |
@@ -36,8 +37,8 @@ Rules:
   until Kafka accepts it. Consumers must be idempotent (they drop repeated `eventId`s).
 - **Keep data small.** Comments carry an `excerpt` (up to 280 characters) and the
   `@usernames` they mention, never the whole text. Document content is never sent.
-  `user.registered` carries an email address because notifications need it; only
-  notification-service reads that topic.
+  `user.registered` and `user.updated` carry an email address because notifications need
+  it; only notification-service reads those topics.
 - **Additive changes are fine** (consumers ignore unknown fields). Removing or renaming a
   field means a new `version`.
 - Topics have 3 partitions locally. The service that owns a topic creates it on start-up
@@ -47,6 +48,7 @@ Rules:
 
 ## User Service
 - user.registered
+- user.updated
 - user.blocked
 - user.unblocked
 - user.role.updated
