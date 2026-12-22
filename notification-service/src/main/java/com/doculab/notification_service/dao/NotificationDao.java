@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -15,6 +16,8 @@ public interface NotificationDao {
 
     /** Saves it unless its event already notified this recipient. True if it was saved. */
     boolean saveIfAbsent(Notification notification);
+
+    Optional<Notification> find(UUID notificationId);
 
     /** Newest first. */
     Page<Notification> findForRecipient(UUID recipientId, boolean unreadOnly, int page, int size);

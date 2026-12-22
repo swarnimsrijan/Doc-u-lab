@@ -8,6 +8,7 @@ import com.doculab.notification_service.exceptions.ApiException;
 import com.doculab.notification_service.model.Notification;
 import com.doculab.notification_service.model.NotificationType;
 import com.doculab.notification_service.security.AuthenticatedUser;
+import com.doculab.notification_service.service.NotificationObserver;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -30,7 +31,9 @@ class NotificationServiceImplTest {
     static final Instant NOW = Instant.parse("2026-12-22T10:00:00Z");
 
     final NotificationDao dao = mock(NotificationDao.class);
-    final NotificationServiceImpl service = new NotificationServiceImpl(dao, mock(UserDirectoryDao.class), Clock.fixed(NOW, ZoneOffset.UTC));
+    final NotificationObserver observer = mock(NotificationObserver.class);
+    final NotificationServiceImpl service = new NotificationServiceImpl(dao, mock(UserDirectoryDao.class), List.of(observer),
+            Clock.fixed(NOW, ZoneOffset.UTC));
     final AuthenticatedUser alice = new AuthenticatedUser(UUID.randomUUID(), "alice", false);
 
     @Test
@@ -47,6 +50,16 @@ class NotificationServiceImplTest {
         assertThat(saved.getValue().getCreatedAt()).isEqualTo(NOW);
         assertThat(saved.getValue().isRead()).isFalse();
         assertThat(saved.getValue().getSourceEventId()).isEqualTo(draft.getSourceEventId());
+        verify(observer).created(saved.getValue());
+    }
+
+    @Test
+    void observersAreNotToldAboutRedeliveries() {
+        when(dao.saveIfAbsent(any())).thenReturn(false);
+
+        assertThat(service.record(Notification.builder().recipientId(alice.userId()).type(NotificationType.MENTION)
+                .sourceEventId(UUID.randomUUID()).build())).isFalse();
+        verifyNoInteractions(observer);
     }
 
     @Test
