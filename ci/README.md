@@ -6,12 +6,15 @@ The root `Jenkinsfile` uses the shared library
 
 ## What it does
 
-1. **Build and test**: for each service directory with a `pom.xml` (`user-service`,
+1. **Shared libraries**: `libs/doculab-events` is built, tested (it starts Postgres and
+   Kafka with Testcontainers) and installed into the agent's local Maven repository, because
+   the services depend on it.
+2. **Build and test**: for each service directory with a `pom.xml` (`user-service`,
    `document-service`, `comment-service`), runs `./mvnw -B -ntp verify` in parallel:
    unit tests (surefire), Testcontainers integration tests (failsafe), then the jar.
    JUnit reports from both are published, and `target/*.jar` is archived.
-2. **Trivy scan** (optional, `RUN_TRIVY` parameter): `trivy fs .`, report only.
-3. Always archives a short build report and cleans the workspace.
+3. **Trivy scan** (optional, `RUN_TRIVY` parameter): `trivy fs .`, report only.
+4. Always archives a short build report and cleans the workspace.
 
 ## Jenkins setup
 
