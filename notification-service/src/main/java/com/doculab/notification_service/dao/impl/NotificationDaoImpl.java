@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -25,6 +26,11 @@ public class NotificationDaoImpl implements NotificationDao {
     @Override
     public boolean saveIfAbsent(Notification notification) {
         return repository.insertIfAbsent(notification) == 1;
+    }
+
+    @Override
+    public Optional<Notification> find(UUID notificationId) {
+        return repository.findById(notificationId);
     }
 
     @Override

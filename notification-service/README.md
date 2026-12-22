@@ -1,7 +1,6 @@
 # notification-service
 
-In-app (and, in a later change, email) notifications for shares, comments, replies and
-mentions. Listens on `127.0.0.1:8085`.
+In-app and email notifications for shares, comments, replies and mentions. Listens on `127.0.0.1:8085`.
 
 ## Run
 
@@ -68,10 +67,33 @@ skipped. A failing message is retried 4 times (1 s doubling to 10 s), then sent 
 `<topic>.DLT`; a malformed one goes there at once. The service creates the `.DLT` topics.
 Payloads are never logged. Handled event ids are kept 30 days.
 
+## Email
+
+With `EMAIL_ENABLED=true`, every new notification also queues one email (`email_deliveries`, in
+the same transaction). A job sends due emails every 10 s, 20 at a time; parallel instances don't
+send the same one (`FOR UPDATE SKIP LOCKED`). A failure, including a recipient whose address
+hasn't arrived yet, is retried after 30 s, doubling up to 30 min. After 6 attempts the email is
+marked `FAILED`, and `doculab.notifications.email.sent` / `.failed` count the outcomes.
+
+Emails are plain text: who did what on which document, and a link (`APP_URL`, default
+`http://localhost:5173`). Comment text stays in the app. Names and titles are stripped of control
+characters, so they can't inject headers. Addresses and SMTP replies are never logged or stored.
+
+| Variable | Default | |
+|---|---|---|
+| `EMAIL_ENABLED` | `false` | queue and send |
+| `SMTP_HOST` / `SMTP_PORT` | `127.0.0.1` / `1025` | Mailpit from `--profile events` |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | `doculab` / `MAILPIT_PASSWORD` | |
+| `SMTP_STARTTLS` | `false` | set `true` for any non-local server (TLS then required) |
+| `EMAIL_FROM` | `Doc-u-lab <no-reply@doculab.local>` | |
+
+Sent mail can be read in Mailpit at http://127.0.0.1:8025 (login `doculab` / `MAILPIT_PASSWORD`).
+A mail server outage doesn't affect `/actuator/health`.
+
 ## Test
 
 ```sh
 ./mvnw test      # unit tests
-./mvnw verify    # + integration tests (Testcontainers Postgres and Kafka; with Colima
+./mvnw verify    # + integration tests (Testcontainers Postgres, Kafka and Mailpit; with Colima
                  #   set TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
 ```

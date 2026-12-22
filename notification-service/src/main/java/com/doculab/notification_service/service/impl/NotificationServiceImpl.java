@@ -12,6 +12,7 @@ import com.doculab.notification_service.exceptions.Errors;
 import com.doculab.notification_service.mapper.NotificationMapper;
 import com.doculab.notification_service.model.Notification;
 import com.doculab.notification_service.security.AuthenticatedUser;
+import com.doculab.notification_service.service.NotificationObserver;
 import com.doculab.notification_service.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -33,6 +34,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     private final NotificationDao notifications;
     private final UserDirectoryDao directory;
+    private final List<NotificationObserver> observers;
     private final Clock clock;
 
     @Override
@@ -41,11 +43,16 @@ public class NotificationServiceImpl implements NotificationService {
         Objects.requireNonNull(notification.getRecipientId(), "recipientId");
         Objects.requireNonNull(notification.getType(), "type");
         Objects.requireNonNull(notification.getSourceEventId(), "sourceEventId");
-        return notifications.saveIfAbsent(notification.toBuilder()
+        Notification stored = notification.toBuilder()
                 .notificationId(UUID.randomUUID())
                 .createdAt(clock.instant())
                 .readAt(null)
-                .build());
+                .build();
+        if (!notifications.saveIfAbsent(stored)) {
+            return false;
+        }
+        observers.forEach(o -> o.created(stored));
+        return true;
     }
 
     @Override

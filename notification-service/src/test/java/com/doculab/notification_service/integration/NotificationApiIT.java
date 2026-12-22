@@ -104,6 +104,8 @@ class NotificationApiIT {
         assertThat(notifications.record(draft(aliceId, "x", event))).isFalse();
         assertThat(notifications.record(draft(bobId, "x", event))).isTrue();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications", Long.class)).isEqualTo(2);
+        // Email is off by default: nothing is queued.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_deliveries", Long.class)).isZero();
     }
 
     @Test
