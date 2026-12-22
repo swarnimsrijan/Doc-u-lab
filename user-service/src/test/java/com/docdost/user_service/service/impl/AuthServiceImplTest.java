@@ -15,6 +15,7 @@ import com.docdost.user_service.exceptions.types.UsernameAlreadyUsedException;
 import com.docdost.user_service.repository.UserRepository;
 import com.docdost.user_service.security.JwtClaims;
 import com.docdost.user_service.service.JwtService;
+import com.docdost.user_service.service.UserEventService;
 import com.docdost.user_service.support.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -37,6 +39,7 @@ class AuthServiceImplTest {
     private final UserRepository repository = mock(UserRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final JwtService jwt = mock(JwtService.class);
+    private final UserEventService userEvents = mock(UserEventService.class);
     private AuthServiceImpl auth;
 
     @BeforeEach
@@ -51,7 +54,7 @@ class AuthServiceImplTest {
             saved.setPassword(u.getPassword());
             return saved;
         });
-        auth = new AuthServiceImpl(repository, encoder, jwt, new AdminProperties(List.of(" Root@Example.com ")));
+        auth = new AuthServiceImpl(repository, encoder, jwt, new AdminProperties(List.of(" Root@Example.com ")), userEvents);
     }
 
     @Test
@@ -70,6 +73,8 @@ class AuthServiceImplTest {
         assertThat(response.getTokenType()).isEqualTo("Bearer");
         assertThat(response.getExpiresIn()).isEqualTo(900);
         assertThat(response.getUser().getEmail()).isEqualTo("alice@example.com");
+        // Announced with the saved user, which has its id.
+        verify(userEvents).registered(argThat(u -> u.getUserId() != null && u.getEmail().equals("alice@example.com")));
     }
 
     @Test
@@ -87,6 +92,7 @@ class AuthServiceImplTest {
 
         assertThatThrownBy(() -> auth.register(new RegisterRequest("alice@example.com", "alice", "s3cret-pass")))
                 .isInstanceOf(EmailAlreadyUsedException.class);
+        verifyNoInteractions(userEvents);
         verify(repository, never()).saveAndFlush(any());
     }
 
@@ -96,6 +102,7 @@ class AuthServiceImplTest {
 
         assertThatThrownBy(() -> auth.register(new RegisterRequest("new@example.com", "ALICE", "s3cret-pass")))
                 .isInstanceOf(UsernameAlreadyUsedException.class);
+        verifyNoInteractions(userEvents);
         verify(repository, never()).saveAndFlush(any());
     }
 

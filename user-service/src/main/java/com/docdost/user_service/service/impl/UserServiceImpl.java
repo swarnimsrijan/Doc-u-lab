@@ -12,6 +12,7 @@ import com.docdost.user_service.exceptions.types.UserNotFoundException;
 import com.docdost.user_service.exceptions.types.UsernameAlreadyUsedException;
 import com.docdost.user_service.mapper.UserMapper;
 import com.docdost.user_service.repository.UserRepository;
+import com.docdost.user_service.service.UserEventService;
 import com.docdost.user_service.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +29,7 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final UserEventService userEvents;
 
     @Override
     @Transactional(readOnly = true)
@@ -61,9 +63,14 @@ public class UserServiceImpl implements UserService {
         if (!username.equalsIgnoreCase(user.getUsername()) && userRepository.existsByUsernameIgnoreCase(username)) {
             throw new UsernameAlreadyUsedException();
         }
+        if (username.equals(user.getUsername())) {
+            return UserMapper.toResponse(user);
+        }
         user.setUsername(username);
+        user = userRepository.saveAndFlush(user);
+        userEvents.updated(user);
         log.info("Username updated for user {}", userId);
-        return UserMapper.toResponse(userRepository.saveAndFlush(user));
+        return UserMapper.toResponse(user);
     }
 
     @Override
@@ -75,9 +82,14 @@ public class UserServiceImpl implements UserService {
         if (!email.equals(user.getEmail()) && userRepository.existsByEmail(email)) {
             throw new EmailAlreadyUsedException();
         }
+        if (email.equals(user.getEmail())) {
+            return UserMapper.toResponse(user);
+        }
         user.setEmail(email);
+        user = userRepository.saveAndFlush(user);
+        userEvents.updated(user);
         log.info("Email updated for user {}", userId);
-        return UserMapper.toResponse(userRepository.saveAndFlush(user));
+        return UserMapper.toResponse(user);
     }
 
     @Override

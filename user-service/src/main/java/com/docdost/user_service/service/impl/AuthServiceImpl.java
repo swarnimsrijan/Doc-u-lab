@@ -18,6 +18,7 @@ import com.docdost.user_service.repository.UserRepository;
 import com.docdost.user_service.security.JwtClaims;
 import com.docdost.user_service.service.AuthService;
 import com.docdost.user_service.service.JwtService;
+import com.docdost.user_service.service.UserEventService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -36,15 +37,17 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AdminProperties adminProperties;
+    private final UserEventService userEvents;
     /** Compared against when the user doesn't exist, so both paths cost one BCrypt check. */
     private final String dummyHash;
 
     public AuthServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
-                           AdminProperties adminProperties) {
+                           AdminProperties adminProperties, UserEventService userEvents) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.adminProperties = adminProperties;
+        this.userEvents = userEvents;
         this.dummyHash = passwordEncoder.encode("doculab-timing-equaliser");
     }
 
@@ -67,6 +70,7 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(adminProperties.isAdminEmail(email) ? GlobalUserRoles.ADMIN : GlobalUserRoles.USER);
         user = userRepository.saveAndFlush(user);
+        userEvents.registered(user);
 
         log.info("User registered: {}", user.getUserId());
         return tokensFor(user);
