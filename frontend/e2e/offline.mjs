@@ -68,6 +68,16 @@ async function editOutside(request, name, documentId, content) {
   return res.ok();
 }
 
+/** Texts of the document's comments, read from comment-service. */
+async function commentTexts(request, name, documentId) {
+  const auth = await (await request.post(`${BASE}/api/v1/auth/login`, { data: { identifier: name, password: PASSWORD } })).json();
+  const res = await request.get(`${BASE}/api/v1/documents/${documentId}/comments`, {
+    headers: { Authorization: `Bearer ${auth.data.accessToken}` },
+  });
+  const flat = (nodes) => nodes.flatMap((n) => [n.text, ...flat(n.replies)]);
+  return flat((await res.json()).data);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext();
@@ -125,7 +135,20 @@ async function editOutside(request, name, documentId, content) {
     JSON.stringify(await editorText(elsewhere)));
   await other.close();
 
-  // 3. Replaced while offline: the offline edits come back as a draft, not merged.
+  // 3. A comment written offline waits on the device and is posted once when the network is back.
+  await ctx.setOffline(true);
+  await page.fill('textarea[name=comment]', 'Written in a tunnel');
+  await page.click('[data-test=comment-composer] button[type=submit]');
+  check('an offline comment waits on the device', await until(async () =>
+    (await page.locator('[data-test=comments-waiting]').count()) === 1 &&
+    (await page.textContent('[data-test=comments-waiting]')).includes('Written in a tunnel')));
+  await ctx.setOffline(false);
+  check('back online it is posted into the thread', await until(async () =>
+    (await page.locator('[data-test=comments-waiting]').count()) === 0 &&
+    (await page.textContent('[data-test=comments-panel]')).includes('Written in a tunnel'), 10000));
+  check('exactly once', (await commentTexts(ctx.request, name, documentId)).filter((t) => t === 'Written in a tunnel').length === 1);
+
+  // 4. Replaced while offline: the offline edits come back as a draft, not merged.
   if (SHORT_IDLE) {
     await ctx.setOffline(true);
     await until(async () => (await connection(page)) !== 'live', 3000);
@@ -144,7 +167,7 @@ async function editOutside(request, name, documentId, content) {
     console.log('SKIP replaced-while-offline checks (set E2E_SHORT_IDLE=1, see the header)');
   }
 
-  // 4. Signing out leaves nothing on the device.
+  // 5. Signing out leaves nothing on the device.
   await page.click('button:has-text("Sign out")');
   await page.waitForURL('**/login');
   check('sign-out deletes the device copies', await until(async () => (await deviceCopies(page)) === 0));

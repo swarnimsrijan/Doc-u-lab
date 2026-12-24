@@ -28,6 +28,11 @@ public final class Errors {
                 "Only the author or the document owner can delete this comment.");
     }
 
+    public static ApiException idempotencyKeyReused() {
+        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "IDEMPOTENCY_KEY_REUSED",
+                "This Idempotency-Key was already used for a different comment.");
+    }
+
     public static ApiException threadTooDeep(int max) {
         return new ApiException(HttpStatus.BAD_REQUEST, "THREAD_TOO_DEEP", "Replies can nest at most " + max + " levels.");
     }

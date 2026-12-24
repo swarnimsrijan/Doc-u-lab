@@ -11,4 +11,5 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
     List<Comment> findByDocumentIdOrderByCreatedAtAsc(UUID documentId);
     Optional<Comment> findByCommentIdAndDocumentId(UUID commentId, UUID documentId);
     long countByDocumentIdAndDeletedAtIsNull(UUID documentId);
+    Optional<Comment> findByCommenterIdAndIdempotencyKey(UUID commenterId, UUID idempotencyKey);
 }

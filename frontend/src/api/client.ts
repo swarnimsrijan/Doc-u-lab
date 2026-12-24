@@ -64,12 +64,18 @@ export const versions = {
 
 export const comments = {
   thread: (id: string) => api<CommentNode[]>(`/api/v1/documents/${enc(id)}/comments`),
-  add: (id: string, text: string, type: CommentType) =>
-    api<CommentNode>(`/api/v1/documents/${enc(id)}/comments`, { method: 'POST', body: { text, type } }),
-  reply: (id: string, commentId: string, text: string) =>
+  /** {@code key} (a UUID) makes the request safe to retry: comment-service creates it once. */
+  add: (id: string, text: string, type: CommentType, key?: string) =>
+    api<CommentNode>(`/api/v1/documents/${enc(id)}/comments`, {
+      method: 'POST',
+      body: { text, type },
+      headers: key ? { 'Idempotency-Key': key } : {},
+    }),
+  reply: (id: string, commentId: string, text: string, key?: string) =>
     api<CommentNode>(`/api/v1/documents/${enc(id)}/comments/${enc(commentId)}/replies`, {
       method: 'POST',
       body: { text },
+      headers: key ? { 'Idempotency-Key': key } : {},
     }),
   remove: (id: string, commentId: string) =>
     api<void>(`/api/v1/documents/${enc(id)}/comments/${enc(commentId)}`, { method: 'DELETE' }),

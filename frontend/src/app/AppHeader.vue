@@ -13,7 +13,7 @@ const me = computed(() => session.user)
 async function logout() {
   const userId = me.value?.userId
   if (userId && (await hasUnsyncedEdits(userId)) && !confirm(
-    "Some of your edits haven't reached the server yet (you may be offline). " +
+    "Some of your edits or comments haven't reached the server yet (you may be offline). " +
     'Signing out deletes them from this device. Sign out anyway?')) return
   if (userId) await forgetDeviceCopies(userId)
   signOut()

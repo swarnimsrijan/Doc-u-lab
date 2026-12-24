@@ -56,15 +56,17 @@ interface RequestOptions {
   method?: string
   body?: unknown
   auth?: boolean
+  headers?: Record<string, string>
 }
 
 /** Calls a service and returns the `data` of its `{success, message, data}` envelope. */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, auth = true } = options
+  const { method = 'GET', body, auth = true, headers = {} } = options
   const send = async (token: string | null) =>
     fetch(path, {
       method,
       headers: {
+        ...headers,
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
       },

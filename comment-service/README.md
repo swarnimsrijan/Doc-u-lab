@@ -26,6 +26,12 @@ fails with 503 (fail closed).
 
 Types: `BUG`, `CONFLICT`, `DOUBT`, `SUGGESTION`. Text up to 5000 characters; threads nest up to 50 levels.
 
+**Retries.** Both POSTs accept an optional `Idempotency-Key: <uuid>` header (clients queue
+comments written offline and resend them). Repeating a request with the same key returns the
+comment created the first time, with no duplicate and no second event. Keys are scoped to the
+author. Reusing one for a different document or parent is refused with `422 IDEMPOTENCY_KEY_REUSED`.
+Two identical requests racing each other can get `409 CONFLICT`; retrying then replays.
+
 ## Events
 
 New comments and replies are announced through the transactional outbox (`libs/doculab-events`;

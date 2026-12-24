@@ -21,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /** {@link CommentService} on Postgres, checking access with document-service for every call. */
@@ -48,9 +50,14 @@ public class CommentServiceImpl implements CommentService {
 
     @Override
     @Transactional
-    public CommentNode create(AuthenticatedUser user, UUID documentId, CreateCommentRequest request) {
+    public CommentNode create(AuthenticatedUser user, UUID documentId, CreateCommentRequest request, UUID idempotencyKey) {
         requireAccess(user, documentId);
+        Optional<CommentNode> replayed = replay(user, idempotencyKey, documentId, null);
+        if (replayed.isPresent()) {
+            return replayed.get();
+        }
         Comment comment = new Comment();
+        comment.setIdempotencyKey(idempotencyKey);
         comment.setDocumentId(documentId);
         comment.setDepth(0);
         comment.setCommenterId(user.userId());
@@ -66,8 +73,13 @@ public class CommentServiceImpl implements CommentService {
 
     @Override
     @Transactional
-    public CommentNode reply(AuthenticatedUser user, UUID documentId, UUID parentId, ReplyRequest request) {
+    public CommentNode reply(AuthenticatedUser user, UUID documentId, UUID parentId, ReplyRequest request,
+                             UUID idempotencyKey) {
         requireAccess(user, documentId);
+        Optional<CommentNode> replayed = replay(user, idempotencyKey, documentId, parentId);
+        if (replayed.isPresent()) {
+            return replayed.get();
+        }
         Comment parent = load(documentId, parentId);
         if (parent.isDeleted()) {
             throw Errors.commentDeleted();
@@ -76,6 +88,7 @@ public class CommentServiceImpl implements CommentService {
             throw Errors.threadTooDeep(MAX_DEPTH);
         }
         Comment reply = new Comment();
+        reply.setIdempotencyKey(idempotencyKey);
         reply.setDocumentId(documentId);
         reply.setParentId(parentId);
         reply.setDepth(parent.getDepth() + 1);
@@ -125,6 +138,25 @@ public class CommentServiceImpl implements CommentService {
 
     private DocumentAccess requireAccess(AuthenticatedUser user, UUID documentId) {
         return documents.access(user, documentId).orElseThrow(Errors::documentNotFound);
+    }
+
+    /**
+     * The comment an earlier request with this key created, if any. The key must have been used
+     * for the same document and parent; reusing it for something else is refused. Two identical
+     * requests racing each other can still meet the unique index (409 CONFLICT); retrying then
+     * replays.
+     */
+    private Optional<CommentNode> replay(AuthenticatedUser user, UUID idempotencyKey, UUID documentId, UUID parentId) {
+        if (idempotencyKey == null) {
+            return Optional.empty();
+        }
+        return comments.findByCommenterIdAndIdempotencyKey(user.userId(), idempotencyKey).map(existing -> {
+            if (!existing.getDocumentId().equals(documentId) || !Objects.equals(existing.getParentId(), parentId)) {
+                throw Errors.idempotencyKeyReused();
+            }
+            log.info("Replayed comment {} for idempotency key", existing.getCommentId());
+            return CommentTree.toNode(existing, List.of());
+        });
     }
 
     private Comment load(UUID documentId, UUID commentId) {

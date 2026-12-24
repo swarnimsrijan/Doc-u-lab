@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -169,6 +170,50 @@ class CommentApiIT {
 
         comment(owner, "x", "DOUBT", null).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.errorCode").value("DOCUMENT_SERVICE_UNAVAILABLE"));
+    }
+
+    @Test
+    void retriedRequestsWithTheSameIdempotencyKeyCreateOneComment() throws Exception {
+        String key = UUID.randomUUID().toString();
+        String first = id(keyed(post("/api/v1/documents/" + doc + "/comments"), owner, key,
+                Map.of("text", "queued offline", "type", "DOUBT")).andExpect(status().isCreated()));
+        keyed(post("/api/v1/documents/" + doc + "/comments"), owner, key, Map.of("text", "queued offline", "type", "DOUBT"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.commentId").value(first))
+                .andExpect(jsonPath("$.data.text").value("queued offline"));
+
+        String replyKey = UUID.randomUUID().toString();
+        String path = "/api/v1/documents/" + doc + "/comments/" + first + "/replies";
+        String reply = id(keyed(post(path), reader, replyKey, Map.of("text", "answer")).andExpect(status().isCreated()));
+        keyed(post(path), reader, replyKey, Map.of("text", "answer")).andExpect(jsonPath("$.data.commentId").value(reply));
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM comments", Long.class)).isEqualTo(2);
+    }
+
+    @Test
+    void idempotencyKeysArePerAuthorAndCannotBeReusedForSomethingElse() throws Exception {
+        String key = UUID.randomUUID().toString();
+        String byOwner = id(keyed(post("/api/v1/documents/" + doc + "/comments"), owner, key,
+                Map.of("text", "mine", "type", "DOUBT")));
+        // Another author with the same key gets their own comment.
+        String byReader = id(keyed(post("/api/v1/documents/" + doc + "/comments"), reader, key,
+                Map.of("text", "also mine", "type", "DOUBT")).andExpect(status().isCreated()));
+        assertThat(byReader).isNotEqualTo(byOwner);
+        // The owner reusing the key for a reply is refused rather than returning the wrong comment.
+        keyed(post("/api/v1/documents/" + doc + "/comments/" + byReader + "/replies"), owner, key, Map.of("text", "x"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode").value("IDEMPOTENCY_KEY_REUSED"));
+        // A replay still checks access.
+        keyed(post("/api/v1/documents/" + doc + "/comments"), stranger, key, Map.of("text", "mine", "type", "DOUBT"))
+                .andExpect(status().isNotFound());
+        keyed(post("/api/v1/documents/" + doc + "/comments"), owner, "not-a-uuid", Map.of("text", "x", "type", "DOUBT"))
+                .andExpect(status().isBadRequest());
+    }
+
+    private ResultActions keyed(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+                                String token, String key, Map<String, Object> body) throws Exception {
+        return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, token).header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
     }
 
     private ResultActions comment(String token, String text, String type, String segment) throws Exception {

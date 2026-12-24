@@ -126,6 +126,19 @@ class CommentEventsIT {
     }
 
     @Test
+    void aReplayedCommentProducesNoSecondEvent() throws Exception {
+        String key = UUID.randomUUID().toString();
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/documents/" + doc + "/comments")
+                            .header(HttpHeaders.AUTHORIZATION, owner).header("Idempotency-Key", key)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of("text", "sent three times", "type", "DOUBT"))))
+                    .andExpect(status().isCreated());
+        }
+        assertThat(outbox()).extracting(e -> e.get("type").asText()).containsExactly("comment.created");
+    }
+
+    @Test
     void refusedCommentsProduceNoEvents() throws Exception {
         post("/api/v1/documents/" + doc + "/comments", stranger, Map.of("text", "hi", "type", "DOUBT"), 404);
         post("/api/v1/documents/" + doc + "/comments", owner, Map.of("text", " ", "type", "DOUBT"), 400);
