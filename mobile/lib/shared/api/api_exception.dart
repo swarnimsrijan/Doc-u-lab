@@ -3,13 +3,20 @@ import 'package:dio/dio.dart';
 /// A failed API call, with a message fit to show. Services answer errors as
 /// `{errorCode, errorMessage}`; their messages are written for users, except for 5xx.
 class ApiException implements Exception {
-  ApiException(this.message, {this.status, this.code});
+  ApiException(this.message, {this.status, this.code, this.network = false});
 
   final String message;
   final int? status;
   final String? code;
 
+  /// The request got no answer (offline, unreachable or timed out).
+  final bool network;
+
   bool get unauthorized => status == 401;
+
+  /// No answer from the server (offline, unreachable, timed out, or a gateway saying the service
+  /// is down), as opposed to the service refusing the request.
+  bool get isNetwork => network || status == 502 || status == 503 || status == 504;
 
   factory ApiException.from(Object error) {
     if (error is ApiException) return error;
@@ -20,9 +27,10 @@ class ApiException implements Exception {
         DioExceptionType.connectionTimeout ||
         DioExceptionType.receiveTimeout ||
         DioExceptionType.sendTimeout =>
-          ApiException('The server took too long to respond.'),
+          ApiException('The server took too long to respond.', network: true),
         DioExceptionType.badResponse => _fromResponse(status ?? 0, error.response?.data),
-        _ => ApiException('Could not reach the server.'),
+        DioExceptionType.cancel => ApiException('The request was cancelled.'),
+        _ => ApiException('Could not reach the server.', network: true),
       };
     }
     return ApiException('Something went wrong.');

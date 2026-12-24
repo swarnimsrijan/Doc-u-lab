@@ -39,17 +39,28 @@ class DocumentsScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(documentsProvider.future),
         child: documents.when(
-          data: (list) => list.isEmpty
-              ? const _Scrollable(child: StatusMessage(icon: Icons.description_outlined,
-                  message: 'No documents yet. Create one on the web, or ask someone to share theirs.'))
-              : ListView.separated(
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (_, i) => DocumentTile(
-                    document: list[i],
-                    onTap: onOpen == null ? null : () => onOpen!(list[i].documentId),
-                  ),
-                ),
+          data: (loaded) {
+            final list = loaded.value;
+            final banner = loaded.offlineSince == null ? null : OfflineBanner(savedAt: loaded.offlineSince!);
+            if (list.isEmpty) {
+              return _Scrollable(
+                child: Column(children: [
+                  ?banner,
+                  const Expanded(child: StatusMessage(icon: Icons.description_outlined,
+                      message: 'No documents yet. Create one on the web, or ask someone to share theirs.')),
+                ]),
+              );
+            }
+            return ListView.separated(
+              itemCount: list.length + (banner == null ? 0 : 1),
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (_, i) {
+                if (banner != null && i == 0) return banner;
+                final doc = list[banner == null ? i : i - 1];
+                return DocumentTile(document: doc, onTap: onOpen == null ? null : () => onOpen!(doc.documentId));
+              },
+            );
+          },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => _Scrollable(
             child: StatusMessage(

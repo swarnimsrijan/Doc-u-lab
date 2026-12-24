@@ -7,6 +7,7 @@ import 'package:doculab/features/notifications/models.dart';
 import 'package:doculab/features/notifications/notifications.dart';
 import 'package:doculab/shared/api/api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:doculab/shared/offline/offline_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
@@ -72,6 +73,7 @@ void main() {
     final c = ProviderContainer(overrides: [
       authApiProvider.overrideWithValue(auth),
       tokenStoreProvider.overrideWithValue(MemoryTokenStore()),
+      offlineCacheProvider.overrideWithValue(MemoryOfflineCache()),
       notificationsApiProvider.overrideWithValue(api),
       pollIntervalProvider.overrideWithValue(null),
     ]);

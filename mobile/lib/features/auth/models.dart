@@ -7,6 +7,8 @@ class User {
   final String email;
   final String role;
 
+  Map<String, dynamic> toJson() => {'userId': userId, 'username': username, 'email': email, 'role': role};
+
   factory User.fromJson(Map<String, dynamic> json) => User(
     userId: json['userId'] as String,
     username: json['username'] as String,

@@ -5,7 +5,7 @@ import '../../shared/api/api_client.dart';
 import '../../shared/format/dates.dart';
 import '../../shared/widgets/widgets.dart';
 import '../users/users.dart';
-import 'data/document_api.dart';
+import 'comment_outbox.dart';
 import 'document_providers.dart';
 import 'models.dart';
 import 'widgets/comment_composer.dart';
@@ -20,11 +20,13 @@ class DocumentScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final document = ref.watch(documentProvider(documentId));
+    // Load the comments with the document, so both are on the phone for reading offline later.
+    ref.listen(threadProvider(documentId), (_, _) {});
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(document.value?.title ?? 'Document', maxLines: 1, overflow: TextOverflow.ellipsis),
+          title: Text(document.value?.value.title ?? 'Document', maxLines: 1, overflow: TextOverflow.ellipsis),
           bottom: const TabBar(tabs: [Tab(text: 'Document'), Tab(text: 'Comments')]),
         ),
         body: document.when(
@@ -35,7 +37,10 @@ class DocumentScreen extends ConsumerWidget {
             actionLabel: 'Try again',
             onAction: () => ref.invalidate(documentProvider(documentId)),
           ),
-          data: (doc) => TabBarView(children: [_Content(doc), _Comments(documentId)]),
+          data: (loaded) => Column(children: [
+            if (loaded.offlineSince != null) OfflineBanner(savedAt: loaded.offlineSince!),
+            Expanded(child: TabBarView(children: [_Content(loaded.value), _Comments(documentId)])),
+          ]),
         ),
       ),
     );
@@ -81,16 +86,31 @@ class _Comments extends ConsumerStatefulWidget {
 class _CommentsState extends ConsumerState<_Comments> {
   CommentNode? _replyTo;
 
+  @override
+  void initState() {
+    super.initState();
+    // Comments queued earlier (maybe on another screen) get another try when the thread opens.
+    Future.microtask(() => ref.read(commentOutboxProvider.notifier).flush());
+  }
+
+  /// Throws [ApiException] when comment-service refuses it, so the composer shows why.
   Future<void> _send(String text, CommentType type) async {
-    final api = ref.read(documentApiProvider);
     final parent = _replyTo;
-    if (parent == null) {
-      await api.comment(widget.documentId, text, type);
+    final outcome = await ref.read(commentOutboxProvider.notifier).submit(
+      documentId: widget.documentId,
+      parentId: parent?.commentId,
+      text: text,
+      type: parent?.type ?? type,
+    );
+    if (!mounted) return;
+    setState(() => _replyTo = null);
+    if (outcome == SubmitOutcome.queued) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Saved on this phone. It will be posted when you are back online.'),
+      ));
     } else {
-      await api.reply(widget.documentId, parent.commentId, text);
+      ref.invalidate(threadProvider(widget.documentId));
     }
-    if (mounted) setState(() => _replyTo = null);
-    ref.invalidate(threadProvider(widget.documentId));
   }
 
   @override
@@ -98,6 +118,13 @@ class _CommentsState extends ConsumerState<_Comments> {
     final thread = ref.watch(threadProvider(widget.documentId));
     final names = ref.watch(usernamesProvider.notifier);
     ref.watch(usernamesProvider);
+    final waiting = ref.watch(commentOutboxProvider).where((c) => c.documentId == widget.documentId).toList();
+    // Posted in the background (back online): the thread has them now.
+    ref.listen(commentOutboxProvider, (before, now) {
+      int sendable(List<QueuedComment>? items) =>
+          (items ?? const []).where((c) => c.documentId == widget.documentId && c.error == null).length;
+      if (sendable(now) < sendable(before)) ref.invalidate(threadProvider(widget.documentId));
+    });
     return Column(
       children: [
         Expanded(
@@ -111,19 +138,27 @@ class _CommentsState extends ConsumerState<_Comments> {
                 actionLabel: 'Try again',
                 onAction: () => ref.invalidate(threadProvider(widget.documentId)),
               ),
-              data: (comments) {
-                final rows = comments.expand((c) => c.flatten()).toList();
+              data: (loaded) {
+                final rows = loaded.value.expand((c) => c.flatten()).toList();
+                final header = <Widget>[
+                  if (loaded.offlineSince != null) OfflineBanner(savedAt: loaded.offlineSince!),
+                  for (final item in waiting) _WaitingComment(item),
+                ];
                 if (rows.isEmpty) {
-                  return ListView(children: const [
-                    SizedBox(height: 48),
-                    StatusMessage(icon: Icons.forum_outlined, message: 'No comments yet. Start the discussion.'),
+                  return ListView(children: [
+                    ...header,
+                    if (waiting.isEmpty) ...const [
+                      SizedBox(height: 48),
+                      StatusMessage(icon: Icons.forum_outlined, message: 'No comments yet. Start the discussion.'),
+                    ],
                   ]);
                 }
                 return ListView.builder(
                   padding: const EdgeInsets.only(bottom: 8),
-                  itemCount: rows.length,
+                  itemCount: header.length + rows.length,
                   itemBuilder: (_, i) {
-                    final (comment, depth) = rows[i];
+                    if (i < header.length) return header[i];
+                    final (comment, depth) = rows[i - header.length];
                     return CommentTile(
                       comment: comment,
                       depth: depth,
@@ -143,6 +178,35 @@ class _CommentsState extends ConsumerState<_Comments> {
           onCancelReply: () => setState(() => _replyTo = null),
         ),
       ],
+    );
+  }
+}
+
+/// A comment written offline, not posted yet (or refused later, with the reason).
+class _WaitingComment extends ConsumerWidget {
+  const _WaitingComment(this.item);
+
+  final QueuedComment item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final outbox = ref.read(commentOutboxProvider.notifier);
+    return Card(
+      key: Key('waiting-${item.key}'),
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      color: item.error == null ? theme.colorScheme.secondaryContainer : theme.colorScheme.errorContainer,
+      child: ListTile(
+        title: Text(item.text, maxLines: 4, overflow: TextOverflow.ellipsis),
+        subtitle: Text(item.error == null
+            ? '${item.parentId == null ? item.type.label : 'Reply'} · waiting for the network'
+            : 'Not sent: ${item.error}'),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (item.error == null)
+            IconButton(tooltip: 'Try now', icon: const Icon(Icons.refresh), onPressed: outbox.flush),
+          IconButton(tooltip: 'Discard', icon: const Icon(Icons.delete_outline), onPressed: () => outbox.discard(item.key)),
+        ]),
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/api/api_client.dart';
+import '../../shared/offline/offline_cache.dart';
 import 'data/auth_api.dart';
 import 'data/token_store.dart';
 import 'models.dart';
@@ -43,8 +44,11 @@ class SessionController extends Notifier<Session> {
   Future<void> register(String email, String username, String password) async =>
       _signIn(await _api.register(email.trim(), username.trim(), password));
 
+  /// Signs out and deletes everything kept on the device for this user (cached documents,
+  /// queued comments).
   Future<void> logout() async {
     await _store.clear();
+    await _cache((c) => c.forget());
     state = const SignedOut();
   }
 
@@ -73,14 +77,39 @@ class SessionController extends Notifier<Session> {
       if (e.status != null && e.status! < 500) {
         await logout();
       } else if (state is SessionRestoring) {
-        state = const SignedOut(); // can't reach the server at launch: show sign-in, keep the token
+        await _openOffline();
       }
       return null;
     }
   }
 
+  /// Can't reach the server at launch. With a known user, open the app on their cached content:
+  /// the access token is empty and already stale, so every call first tries to refresh; once the
+  /// network is back that succeeds. Otherwise show sign-in and keep the token.
+  Future<void> _openOffline() async {
+    final json = await _store.readUser();
+    if (json == null) {
+      state = const SignedOut();
+      return;
+    }
+    final user = User.fromJson(json);
+    await _cache((c) => c.claim(user.userId));
+    state = SignedIn(user: user, accessToken: '', expiresAt: DateTime.fromMillisecondsSinceEpoch(0));
+  }
+
+  /// The cache is a convenience: a failing disk must not block signing in or out.
+  Future<void> _cache(Future<void> Function(OfflineCache cache) action) async {
+    try {
+      await action(ref.read(offlineCacheProvider));
+    } catch (_) {
+      // nothing cached this time
+    }
+  }
+
   Future<void> _signIn(AuthResult result) async {
     await _store.write(result.refreshToken);
+    await _store.writeUser(result.user.toJson());
+    await _cache((c) => c.claim(result.user.userId));
     state = SignedIn(user: result.user, accessToken: result.accessToken, expiresAt: _now().add(result.expiresIn));
   }
 }

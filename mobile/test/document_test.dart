@@ -1,4 +1,9 @@
 import 'package:dio/dio.dart';
+import 'package:doculab/features/auth/auth.dart';
+import 'package:doculab/features/auth/data/token_store.dart';
+import 'package:doculab/features/document/comment_outbox.dart';
+import 'package:doculab/shared/api/api_client.dart';
+import 'package:doculab/shared/offline/offline_cache.dart';
 import 'package:doculab/features/document/data/document_api.dart';
 import 'package:doculab/features/document/document.dart';
 import 'package:doculab/features/document/models.dart';
@@ -24,9 +29,22 @@ class FakeDocumentApi extends DocumentApi {
 
   List<Map<String, dynamic>> thread_ = [];
   final sent = <String>[];
+  final keys = <String?>[];
+
+  /// No network: every call fails like an unreachable server.
+  bool offline = false;
+
+  /// Comment-service refuses new comments with this status.
+  int? refuseWith;
+
+  void _check() {
+    if (offline) throw ApiException('Could not reach the server.', network: true);
+  }
 
   @override
-  Future<DocumentDetail> get(String id) async => DocumentDetail.fromJson({
+  Future<Object?> getJson(String id) async {
+    _check();
+    return {
     'documentId': id,
     'title': 'Lab plan',
     'type': 'MARKDOWN',
@@ -36,30 +54,46 @@ class FakeDocumentApi extends DocumentApi {
     'createdAt': '2026-12-20T10:00:00Z',
     'updatedAt': '2026-12-20T10:00:00Z',
     'content': '# Plan\n\n- step one',
-  });
+    };
+  }
 
   @override
-  Future<List<CommentNode>> thread(String id) async => thread_.map(CommentNode.fromJson).toList();
+  Future<Object?> threadJson(String id) async {
+    _check();
+    return thread_;
+  }
 
   @override
-  Future<void> comment(String id, String text, CommentType type) async {
+  Future<void> comment(String id, String text, CommentType type, {String? idempotencyKey}) async {
+    _check();
+    if (refuseWith != null) throw ApiException('No access.', status: refuseWith);
+    keys.add(idempotencyKey);
     sent.add('comment:${type.wire}:$text');
     thread_ = [...thread_, commentJson('c-new', 'u-bob', text)];
   }
 
   @override
-  Future<void> reply(String id, String commentId, String text) async => sent.add('reply:$commentId:$text');
+  Future<void> reply(String id, String commentId, String text, {String? idempotencyKey}) async {
+    _check();
+    keys.add(idempotencyKey);
+    sent.add('reply:$commentId:$text');
+  }
 
 }
 
 void main() {
   late FakeDocumentApi api;
+  late MemoryOfflineCache cache;
   final lookups = <String>[];
 
   Future<void> open(WidgetTester tester) async {
+    final tokens = MemoryTokenStore();
     await tester.pumpWidget(ProviderScope(
       overrides: [
         documentApiProvider.overrideWithValue(api),
+        offlineCacheProvider.overrideWithValue(cache),
+        tokenStoreProvider.overrideWithValue(tokens),
+        outboxRetryIntervalProvider.overrideWithValue(null),
         userLookupProvider.overrideWithValue((id) async {
           lookups.add(id);
           return {'u-alice': 'alice', 'u-bob': 'bob'}[id] ?? (throw StateError('unknown'));
@@ -71,6 +105,7 @@ void main() {
   }
 
   setUp(() {
+    cache = MemoryOfflineCache()..userId = 'u-alice';
     api = FakeDocumentApi();
     lookups.clear();
   });
@@ -140,5 +175,82 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.sent, ['reply:c1:Done']);
     expect(find.text('Replying to alice'), findsNothing);
+  });
+
+  testWidgets('offline it shows the copy saved last time, marked as such', (tester) async {
+    api.thread_ = [commentJson('c1', 'u-alice', 'Use a table here')];
+    await open(tester);
+    expect(find.byKey(const Key('offline-banner')), findsNothing);
+    await tester.pumpWidget(const SizedBox()); // leave the screen
+
+    api.offline = true;
+    await open(tester);
+    expect(find.byKey(const Key('offline-banner')), findsWidgets);
+    expect(find.byKey(const Key('document-content')), findsOneWidget);
+    await tester.tap(find.text('Comments'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use a table here'), findsOneWidget);
+  });
+
+  testWidgets('never opened before and offline: says it cannot be reached', (tester) async {
+    api.offline = true;
+    await open(tester);
+    expect(find.text('Could not reach the server.'), findsOneWidget);
+  });
+
+  testWidgets('a comment written offline waits, then is posted once with its key', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Comments'));
+    await tester.pumpAndSettle();
+
+    api.offline = true;
+    await tester.enterText(find.byKey(const Key('comment-text')), 'From the tunnel');
+    await tester.tap(find.byKey(const Key('comment-send')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('waiting for the network'), findsOneWidget);
+    expect(find.textContaining('Saved on this phone'), findsOneWidget);
+    expect((cache.users['u-alice']!['comment-outbox']!.data as List), hasLength(1));
+    expect(api.sent, isEmpty);
+
+    api.offline = false;
+    await tester.tap(find.byTooltip('Try now'));
+    await tester.pumpAndSettle();
+    expect(api.sent, ['comment:DOUBT:From the tunnel']);
+    expect(api.keys.single, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+    expect(find.textContaining('waiting for the network'), findsNothing);
+    expect(find.text('From the tunnel'), findsOneWidget); // now in the thread
+    expect((cache.users['u-alice']!['comment-outbox']!.data as List), isEmpty);
+  });
+
+  testWidgets('a queued comment refused later stays with the reason until discarded', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Comments'));
+    await tester.pumpAndSettle();
+    api.offline = true;
+    await tester.enterText(find.byKey(const Key('comment-text')), 'Too late');
+    await tester.tap(find.byKey(const Key('comment-send')));
+    await tester.pumpAndSettle();
+
+    api
+      ..offline = false
+      ..refuseWith = 404;
+    await tester.tap(find.byTooltip('Try now'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not sent: No access.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Too late'), findsNothing);
+  });
+
+  testWidgets('a comment refused right away stays in the box with the reason', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Comments'));
+    await tester.pumpAndSettle();
+    api.refuseWith = 403;
+    await tester.enterText(find.byKey(const Key('comment-text')), 'Nope');
+    await tester.tap(find.byKey(const Key('comment-send')));
+    await tester.pumpAndSettle();
+    expect(find.text('No access.'), findsOneWidget);
+    expect(find.textContaining('waiting for the network'), findsNothing);
   });
 }

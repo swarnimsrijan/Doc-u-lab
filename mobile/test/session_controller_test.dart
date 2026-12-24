@@ -2,6 +2,7 @@ import 'package:doculab/features/auth/auth.dart';
 import 'package:doculab/features/auth/data/auth_api.dart';
 import 'package:doculab/features/auth/data/token_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:doculab/shared/offline/offline_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
@@ -15,6 +16,7 @@ void main() {
     final c = ProviderContainer(overrides: [
       authApiProvider.overrideWithValue(api),
       tokenStoreProvider.overrideWithValue(store),
+      offlineCacheProvider.overrideWithValue(MemoryOfflineCache()),
       clockProvider.overrideWithValue(() => now),
     ]);
     addTearDown(c.dispose);
