@@ -22,6 +22,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 class CommentServiceImplTest {
@@ -64,6 +65,28 @@ class CommentServiceImplTest {
         c.setUpdatedAt(c.getCreatedAt());
         when(repository.findByCommentIdAndDocumentId(c.getCommentId(), doc)).thenReturn(Optional.of(c));
         return c;
+    }
+
+    @Test
+    void aKnownIdempotencyKeyReturnsTheEarlierCommentWithoutWritingOrPublishing() {
+        Comment earlier = existing(alice, 0);
+        UUID key = UUID.randomUUID();
+        when(repository.findByCommenterIdAndIdempotencyKey(alice.userId(), key)).thenReturn(Optional.of(earlier));
+
+        var node = service.create(alice, doc, new CreateCommentRequest("orig", CommentType.BUG, null, null), key);
+
+        assertThat(node.commentId()).isEqualTo(earlier.getCommentId());
+        verify(repository, never()).saveAndFlush(any());
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void aNewIdempotencyKeyIsStoredWithTheComment() {
+        UUID key = UUID.randomUUID();
+        when(repository.findByCommenterIdAndIdempotencyKey(alice.userId(), key)).thenReturn(Optional.empty());
+        service.create(alice, doc, new CreateCommentRequest("hi", CommentType.DOUBT, null, null), key);
+        verify(repository).saveAndFlush(argThat(c -> key.equals(c.getIdempotencyKey())));
+        verify(events).created(any());
     }
 
     @Test

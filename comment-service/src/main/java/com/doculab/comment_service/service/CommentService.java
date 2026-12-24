@@ -18,9 +18,22 @@ public interface CommentService {
     /** The whole thread as a tree, optionally only one segment's comments. */
     List<CommentNode> thread(AuthenticatedUser user, UUID documentId, String segmentId);
 
-    CommentNode create(AuthenticatedUser user, UUID documentId, CreateCommentRequest request);
+    default CommentNode create(AuthenticatedUser user, UUID documentId, CreateCommentRequest request) {
+        return create(user, documentId, request, null);
+    }
 
-    CommentNode reply(AuthenticatedUser user, UUID documentId, UUID parentId, ReplyRequest request);
+    /**
+     * @param idempotencyKey optional client-generated key: repeating a request with the same key
+     *                       returns the comment created the first time (no duplicate, no event)
+     */
+    CommentNode create(AuthenticatedUser user, UUID documentId, CreateCommentRequest request, UUID idempotencyKey);
+
+    default CommentNode reply(AuthenticatedUser user, UUID documentId, UUID parentId, ReplyRequest request) {
+        return reply(user, documentId, parentId, request, null);
+    }
+
+    /** @param idempotencyKey as for {@link #create(AuthenticatedUser, UUID, CreateCommentRequest, UUID)} */
+    CommentNode reply(AuthenticatedUser user, UUID documentId, UUID parentId, ReplyRequest request, UUID idempotencyKey);
 
     CommentNode edit(AuthenticatedUser user, UUID documentId, UUID commentId, EditCommentRequest request);
 

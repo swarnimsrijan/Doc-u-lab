@@ -144,6 +144,12 @@ is closed in between:
   replaced outside the session meanwhile (a new lineage, e.g. a REST edit or a version restore
   while the room was unloaded), or when edit access was lost (readers can only copy it). The
   document itself then shows the server's version.
+- **Comments** written offline wait in a queue in localStorage
+  (`features/comments/commentOutbox.ts`), shown above the thread as "waiting for the network".
+  They're posted in order when the browser is back online (and every 30 s while any wait), each
+  with its own `Idempotency-Key`, so a retry never posts twice. A comment refused later (e.g. access
+  lost) stays with the reason until it's discarded. The queue follows the account, like the
+  document copies.
 - The client listens to the browser's `offline`/`online` events: it drops the socket as soon as
   the network goes and reconnects as soon as it's back, instead of waiting out the backoff.
 
@@ -159,6 +165,7 @@ need the server. Edits stay on the device until the document is opened online.
 - going offline drops the session at once and the status says edits are kept on the device;
 - text typed offline survives closing the tab and reaches the server (and another device) when
   the document is reopened online;
+- a comment written offline waits on the device and is posted exactly once when back online;
 - a document replaced while offline offers the offline text as a draft, and "Use my version"
   saves it;
 - sign-out leaves no copies behind;

@@ -53,6 +53,10 @@ public class Comment {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /** Client-generated key that makes creating this comment safe to retry (per author). */
+    @Column(name = "idempotency_key", updatable = false)
+    private UUID idempotencyKey;
+
     @PrePersist
     void onCreate() {
         createdAt = Instant.now();
