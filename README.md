@@ -33,5 +33,6 @@ docker-compose --profile events up -d   # Kafka on 127.0.0.1:9092 (SASL), Mailpi
 
 Both need passwords in `.env` (`KAFKA_PASSWORD`, `MAILPIT_PASSWORD`); log in to Mailpit's UI
 at http://127.0.0.1:8025 as `doculab`. The event contract is in `KafkaTopics.md`.
-The `notification_service` database is only created on Postgres's first start; on an existing
-volume run `docker-compose exec postgres createdb -U doculab notification_service`.
+The `notification_service` and `collaboration_service` databases are only created on Postgres's
+first start; on an existing volume create them with
+`docker-compose exec postgres createdb -U doculab <name>`.

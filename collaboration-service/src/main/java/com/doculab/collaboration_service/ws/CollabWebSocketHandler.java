@@ -12,6 +12,8 @@ import com.doculab.collaboration_service.room.Room;
 import com.doculab.collaboration_service.room.RoomRegistry;
 import com.doculab.collaboration_service.security.AuthenticatedUser;
 import com.doculab.collaboration_service.security.JwtVerifier;
+import com.doculab.collaboration_service.service.RoomPersistenceService;
+import com.doculab.collaboration_service.service.RoomStoreUnavailableException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -47,6 +49,9 @@ import java.util.regex.Pattern;
  * <p>The first message must be {@code {"type":"auth","token":"<access token>"}}; the token is not
  * put in the URL so it doesn't end up in logs. Access is decided by document-service with the
  * caller's own token. See README for the full message list.
+ *
+ * <p>Rooms are stored ({@link RoomPersistenceService}): an update is written before it's relayed
+ * and acknowledged, so an {@code ack} means it survives an idle eviction or a restart.
  */
 @Component
 public class CollabWebSocketHandler extends TextWebSocketHandler {
@@ -75,6 +80,7 @@ public class CollabWebSocketHandler extends TextWebSocketHandler {
     private final JwtVerifier jwtVerifier;
     private final DocumentClient documents;
     private final RoomRegistry rooms;
+    private final RoomPersistenceService persistence;
     private final CollabProperties.Collab limits;
     private final ObjectMapper json;
     private final TaskScheduler scheduler;
@@ -83,11 +89,12 @@ public class CollabWebSocketHandler extends TextWebSocketHandler {
     private final Counter savesCounter;
 
     public CollabWebSocketHandler(JwtVerifier jwtVerifier, DocumentClient documents, RoomRegistry rooms,
-                                  CollabProperties properties, ObjectMapper json, TaskScheduler scheduler,
-                                  MeterRegistry meters) {
+                                  RoomPersistenceService persistence, CollabProperties properties,
+                                  ObjectMapper json, TaskScheduler scheduler, MeterRegistry meters) {
         this.jwtVerifier = jwtVerifier;
         this.documents = documents;
         this.rooms = rooms;
+        this.persistence = persistence;
         this.limits = properties.collab();
         this.json = json;
         this.scheduler = scheduler;
@@ -199,8 +206,14 @@ public class CollabWebSocketHandler extends TextWebSocketHandler {
         Instant now = clock.instant();
         Member member = new Member(connection.session, user, state.access(), now);
         while (true) {
-            Room room = rooms.getOrCreate(connection.documentId,
-                    () -> new Room(connection.documentId, state.content(), state.revision(), now));
+            Room room;
+            try {
+                room = rooms.getOrCreate(connection.documentId, () -> persistence.open(connection.documentId, state, now));
+            } catch (RoomStoreUnavailableException e) {
+                log.warn("Can't open room for document {}: {}", connection.documentId, e.getMessage());
+                close(connection.session, CloseCodes.STORE_UNAVAILABLE);
+                return;
+            }
             synchronized (room) {
                 if (rooms.get(connection.documentId) != room) {
                     continue; // evicted between lookup and lock; use the new one
@@ -247,7 +260,14 @@ public class CollabWebSocketHandler extends TextWebSocketHandler {
         }
         Room room = connection.room;
         synchronized (room) {
-            long seq = room.append(data);
+            Room.Entry entry = room.next(data);
+            try {
+                persistence.recordUpdate(room, entry, clock.instant());
+            } catch (RoomStoreUnavailableException e) {
+                storeFailed(connection, e);
+                return;
+            }
+            long seq = room.append(entry);
             ObjectNode update = message("update").put("seq", seq).put("data", msg.path("data").asText());
             broadcast(room, update, connection.session.getId());
             send(connection.session, message("ack").put("seq", seq));
@@ -295,10 +315,17 @@ public class CollabWebSocketHandler extends TextWebSocketHandler {
                 return;
             }
             synchronized (room) {
-                if (!room.compact(upToSeq, snapshot)) {
+                if (!room.canCompact(upToSeq)) {
                     sendError(connection.session, "BAD_SAVE", "upToSeq is outside the update log.");
                     return;
                 }
+                try {
+                    persistence.recordCompaction(room, upToSeq, snapshot, clock.instant());
+                } catch (RoomStoreUnavailableException e) {
+                    storeFailed(connection, e);
+                    return;
+                }
+                room.compact(upToSeq, snapshot);
             }
         }
         synchronized (room.saveLock()) {
@@ -311,6 +338,7 @@ public class CollabWebSocketHandler extends TextWebSocketHandler {
         synchronized (room) {
             if (text.equals(room.savedText())) {
                 room.saved(room.savedRevision(), text, upToSeq);
+                storeSave(room);
                 send(connection.session, message("saved").put("revision", room.savedRevision()).put("seq", upToSeq));
                 return;
             }
@@ -335,6 +363,7 @@ public class CollabWebSocketHandler extends TextWebSocketHandler {
                 savesCounter.increment();
                 synchronized (room) {
                     room.saved(saved.revision(), text, upToSeq);
+                    storeSave(room);
                     broadcast(room, message("saved").put("revision", saved.revision()).put("seq", upToSeq), null);
                 }
             }
@@ -404,10 +433,35 @@ public class CollabWebSocketHandler extends TextWebSocketHandler {
     }
 
     private void closeRoom(Room room, CloseStatus status) {
+        rooms.remove(room);
+        if (status == CloseCodes.NOT_FOUND) {
+            try {
+                persistence.discard(room.documentId());
+            } catch (RoomStoreUnavailableException e) {
+                log.warn("Couldn't discard stored room of deleted document {}: {}", room.documentId(), e.getMessage());
+            }
+        }
         for (Member member : membersOf(room)) {
             close(member.session(), status);
         }
-        rooms.remove(room);
+    }
+
+    /** The edit wasn't stored, so it isn't relayed or acked; the client reconnects and resends. */
+    private void storeFailed(Connection connection, RoomStoreUnavailableException e) {
+        log.warn("Store failed for document {}: {}", connection.documentId, e.getMessage());
+        close(connection.session, CloseCodes.STORE_UNAVAILABLE);
+    }
+
+    /**
+     * Records the save position. The text is already in document-service, so a failure here only
+     * means a restored room may re-save the same text later. Caller holds the room monitor.
+     */
+    private void storeSave(Room room) {
+        try {
+            persistence.recordSave(room, clock.instant());
+        } catch (RoomStoreUnavailableException e) {
+            log.warn("Couldn't store the save position of document {}: {}", room.documentId(), e.getMessage());
+        }
     }
 
     private static java.util.Collection<Member> membersOf(Room room) {

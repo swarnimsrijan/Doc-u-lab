@@ -70,6 +70,12 @@ public final class StubDocumentService implements AutoCloseable {
         failures.computeIfAbsent(documentId, k -> new ConcurrentLinkedQueue<>()).add(new int[] {status, (int) currentRevision});
     }
 
+    /** Someone edits the document outside a co-editing session (REST save or version restore). */
+    public void editOutside(UUID documentId, String newContent) {
+        content.put(documentId, newContent);
+        revision.merge(documentId, 1L, Long::sum);
+    }
+
     public void down(boolean down) {
         this.down = down;
     }

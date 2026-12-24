@@ -1,5 +1,7 @@
 package com.doculab.collaboration_service.room;
 
+import lombok.Builder;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -17,6 +19,9 @@ import java.util.UUID;
  * the log converges. Editors periodically send a merged snapshot that replaces the log prefix it
  * covers, which keeps the log short.
  *
+ * <p>The room is also stored (see {@code RoomPersistenceService}), so its {@link #roomId()} and log
+ * outlive the in-memory copy: an idle eviction or a restart restores the same lineage.
+ *
  * <p>All methods are called while holding the room's monitor ({@code synchronized (room)}).
  */
 public final class Room {
@@ -25,7 +30,7 @@ public final class Room {
     public record Entry(long seq, byte[] data) {
     }
 
-    private final String roomId = UUID.randomUUID().toString();
+    private final String roomId;
     private final UUID documentId;
     private final String baseContent;
     private final List<Entry> log = new ArrayList<>();
@@ -40,12 +45,37 @@ public final class Room {
     /** Lock taken (instead of the room monitor) while a save is in flight to document-service. */
     private final Object saveLock = new Object();
 
-    public Room(UUID documentId, String baseContent, long baseRevision, Instant now) {
+    /**
+     * A new lineage needs {@code documentId}, {@code baseContent}, {@code savedRevision} (the
+     * document's revision) and {@code now}; a restored one also passes its stored fields.
+     *
+     * @param roomId    lineage id; a new random one when null
+     * @param savedText defaults to {@code baseContent}
+     * @param log       stored entries in seq order, none above {@code seq}
+     * @param now       when the room was created (it starts empty)
+     */
+    @Builder
+    private Room(String roomId, UUID documentId, String baseContent, long savedRevision, String savedText,
+                 long seq, long savedSeq, List<Entry> log, Instant now) {
+        if (documentId == null || baseContent == null || now == null) {
+            throw new IllegalArgumentException("documentId, baseContent and now are required");
+        }
+        this.roomId = roomId == null ? UUID.randomUUID().toString() : roomId;
         this.documentId = documentId;
         this.baseContent = baseContent;
-        this.savedText = baseContent;
-        this.savedRevision = baseRevision;
+        this.savedRevision = savedRevision;
+        this.savedText = savedText == null ? baseContent : savedText;
+        this.seq = seq;
+        this.savedSeq = savedSeq;
         this.emptySince = now;
+        long previous = 0;
+        for (Entry entry : log == null ? List.<Entry>of() : log) {
+            if (entry.seq() <= previous || entry.seq() > seq) {
+                throw new IllegalArgumentException("log entries must be in seq order and at most seq");
+            }
+            previous = entry.seq();
+            this.log.add(entry);
+        }
     }
 
     public Object saveLock() {
@@ -76,10 +106,27 @@ public final class Room {
         return log.size();
     }
 
-    public long append(byte[] update) {
-        seq++;
-        log.add(new Entry(seq, update));
+    /** The entry {@code update} will become; store it, then {@link #append(Entry)} it. */
+    public Entry next(byte[] update) {
+        return new Entry(seq + 1, update);
+    }
+
+    public long append(Entry entry) {
+        if (entry.seq() != seq + 1) {
+            throw new IllegalStateException("expected seq " + (seq + 1) + " but got " + entry.seq());
+        }
+        log.add(entry);
+        seq = entry.seq();
         return seq;
+    }
+
+    public long append(byte[] update) {
+        return append(next(update));
+    }
+
+    /** True if {@code upToSeq} is inside the log, i.e. {@link #compact} would accept it. */
+    public boolean canCompact(long upToSeq) {
+        return upToSeq >= 1 && upToSeq <= seq;
     }
 
     /**
@@ -89,7 +136,7 @@ public final class Room {
      * @return false if {@code upToSeq} is outside the log
      */
     public boolean compact(long upToSeq, byte[] snapshot) {
-        if (upToSeq < 1 || upToSeq > seq) {
+        if (!canCompact(upToSeq)) {
             return false;
         }
         log.removeIf(e -> e.seq() <= upToSeq);
