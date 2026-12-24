@@ -20,6 +20,7 @@ const { doc, loadError, actionError, isOwner, load, rename, download, remove } =
 const connection = ref<ConnectionState>('connecting')
 const save = ref<SaveState>({ kind: 'saved', revision: null })
 const canEdit = ref(false)
+const unsynced = ref(false)
 const peers = ref<Peer[]>([])
 const notice = ref<string | null>(null)
 const ended = ref<string | null>(null)
@@ -59,15 +60,17 @@ function restore(content: string, version: number) {
       <UiAlert v-if="notice" kind="notice" dismissible @dismiss="notice = null">{{ notice }}</UiAlert>
       <UiAlert v-if="ended">{{ ended }}</UiAlert>
       <div class="sheet">
-        <SessionStatus :peers="peers" :connection="connection" :save-text="saveLabel(canEdit, save)"
+        <SessionStatus :peers="peers" :connection="connection" :save-text="saveLabel(canEdit, save, { connection, unsynced })"
                        :save-failed="save.kind === 'rejected'" />
         <CollabEditor
           ref="editor"
           :document-id="doc.documentId"
           :type="doc.type"
           :user="me"
+          :user-id="session.user?.userId ?? ''"
           @connection="connection = $event"
           @save="save = $event"
+          @sync="unsynced = $event"
           @access="canEdit = $event"
           @peers="peers = $event"
           @notice="notice = $event"

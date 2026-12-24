@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { auth } from '../../api/client'
+import { claimDeviceCopies } from '../../auth/deviceCopies'
 import { signIn } from '../../auth/session'
 import { useAction } from '../../shared/useAction'
 import { UiAlert, UiButton, UiField } from '../../shared/ui'
@@ -15,7 +16,9 @@ const { busy, error, run } = useAction()
 
 async function submit() {
   const registered = await run(async () => {
-    signIn(await auth.register(email.value.trim(), username.value.trim(), password.value))
+    const result = await auth.register(email.value.trim(), username.value.trim(), password.value)
+    signIn(result)
+    await claimDeviceCopies(result.user.userId)
     return true
   }, 'Could not reach the server.')
   if (registered) await router.push('/documents')

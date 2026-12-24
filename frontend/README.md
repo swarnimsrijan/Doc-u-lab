@@ -23,7 +23,7 @@ src/
   app/                  shell: App.vue, AppHeader.vue, router.ts (auth guard, session restore)
   api/                  HTTP client and response types, one object per service area
   auth/session.ts       who is signed in; tokens (memory + sessionStorage)
-  collab/               live co-editing protocol (CollabClient), presence, test fake server
+  collab/               live co-editing protocol (CollabClient), presence, offline copies, test fake server
   observability/        error reporting and the CSP
   shared/               used by every feature
     ui/                 UiButton, UiAlert, UiTag, UiTabs, UiField, UiEmpty, UiAvatar
@@ -121,6 +121,29 @@ README):
 
 Restoring a version replaces the text inside the live session, so everyone sees it. Publishing
 waits until the latest typing is saved.
+
+## Offline editing
+
+Text typed without a network is kept and sent when the connection comes back, even if the tab
+is closed in between:
+
+- `src/collab/offlineStore.ts` keeps a copy of each open document in IndexedDB
+  (`doculab-offline`), per user and per co-editing lineage (`roomId`). The copy is written about
+  300 ms after each change. When the document is opened again, the copy is shown before the
+  server answers.
+- Every update sent is tracked until the server acks it (collaboration-service stores updates
+  before acking). Anything unacked when the socket drops is resent, as the whole Yjs state, when
+  the same room is joined again; Yjs ignores what the server already has.
+- The status line says where edits are: `Offline · edits kept on this device`, `Syncing…` or
+  `All changes saved`.
+- Copies follow the account. Signing out deletes the user's copies, and first warns if some
+  edits haven't reached the server. Signing in deletes copies left by any other user. Losing
+  access to a document (`4403`/`4404`) deletes its copy.
+- If the room's lineage changed (the document was replaced outside the session), the copy is
+  replaced rather than merged.
+
+Opening the app while already offline isn't supported yet: signing in and loading the document
+need the server. Edits stay on the device until the document is opened online.
 
 ## End-to-end check
 
