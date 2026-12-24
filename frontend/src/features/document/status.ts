@@ -27,6 +27,13 @@ export function saveLabel(canEdit: boolean, save: SaveState, sync?: SyncStatus):
   }
 }
 
+/** Why offline edits were kept aside instead of merged. */
+export function draftMessage(reason: 'replaced' | 'read-only'): string {
+  return reason === 'replaced'
+    ? 'This document was replaced while you were offline (for example, a version was restored), so your offline edits were not merged. Your version is kept on this device.'
+    : "You can't edit this document any more, so your unsynced edits were not saved. Your version is kept on this device."
+}
+
 /** Why the live session ended, from collaboration-service's close code. */
 export function closedReason(code: number): string {
   if (code === 4404 || code === 4403) return 'You no longer have access to this document.'

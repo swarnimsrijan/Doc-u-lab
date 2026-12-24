@@ -26,7 +26,7 @@ class Network {
   socket = (url: string) => (this.online ? this.server.socketFactory(url) : deadSocket())
 }
 
-function client(net: Network, user: string, store?: MemoryOfflineStore) {
+function client(net: Network, user: string, store?: MemoryOfflineStore, network: EventTarget | null = null) {
   const c = new CollabClient({
     documentId: 'doc-1',
     baseUrl: 'ws://test',
@@ -37,6 +37,7 @@ function client(net: Network, user: string, store?: MemoryOfflineStore) {
     maxSaveDelayMs: 100,
     persistDelayMs: 50,
     offline: store && { store, userId: user },
+    network,
   })
   clients.push(c)
   c.connect()
@@ -173,5 +174,98 @@ describe('CollabClient offline', () => {
     await settle(300)
     expect(await store.load('alice', 'doc-1')).toBeNull()
     expect(await hasUnsyncedEdits('alice', store)).toBe(false)
+  })
+
+  it('keeps offline edits as a draft when the document was replaced meanwhile', async () => {
+    vi.useFakeTimers()
+    const server = new FakeCollabServer('v1')
+    const net = new Network(server)
+    const store = new MemoryOfflineStore()
+    const a = client(net, 'alice', store)
+    await settle()
+    net.online = false
+    server.dropAll()
+    await settle(10)
+    a.text.insert(a.text.length, ' + offline')
+    await settle(300)
+    a.destroy()
+
+    server.recreateRoom('v0 restored') // someone restored a version while alice was away
+    net.online = true
+    const back = client(net, 'alice', store)
+    const bob = client(net, 'bob')
+    const drafts: unknown[] = []
+    back.on('draft', (d) => drafts.push(d))
+    await settle(3000)
+    expect(back.text.toString()).toBe('v0 restored')
+    expect(back.draft).toMatchObject({ text: 'v1 + offline', reason: 'replaced' })
+    expect(drafts).toHaveLength(1)
+    expect((await store.load('alice', 'doc-1'))?.draft).toMatchObject({ text: 'v1 + offline' })
+
+    back.useDraft()
+    await settle(300)
+    expect(bob.text.toString()).toBe('v1 + offline')
+    expect(back.draft).toBeNull()
+    expect((await store.load('alice', 'doc-1'))?.draft).toBeNull()
+  })
+
+  it('a kept draft comes back after a reload until it is discarded', async () => {
+    vi.useFakeTimers()
+    const server = new FakeCollabServer('v1')
+    const net = new Network(server)
+    const store = new MemoryOfflineStore()
+    await store.save('alice', 'doc-1', {
+      roomId: server.roomId, state: new Uint8Array([0, 0]), lastSeq: 0, canEdit: true, unsynced: false, updatedAt: 1,
+      draft: { text: 'mine', reason: 'replaced', at: 1 },
+    })
+    const a = client(net, 'alice', store)
+    await settle(500)
+    expect(a.draft?.text).toBe('mine')
+    a.discardDraft()
+    await settle(300)
+    expect((await store.load('alice', 'doc-1'))?.draft).toBeNull()
+  })
+
+  it('keeps unsent edits as a draft when edit access was lost while offline', async () => {
+    vi.useFakeTimers()
+    const server = new FakeCollabServer('shared')
+    const net = new Network(server)
+    const a = client(net, 'alice', new MemoryOfflineStore())
+    await settle()
+    net.online = false
+    server.dropAll()
+    await settle(10)
+    a.text.insert(0, 'unsent ')
+    server.access.alice = 'READER'
+    net.online = true
+    await settle(3000)
+    expect(a.canEdit).toBe(false)
+    expect(a.text.toString()).toBe('shared')
+    expect(a.draft).toMatchObject({ text: 'unsent shared', reason: 'read-only' })
+    a.useDraft() // readers can't put it back
+    expect(a.draft).not.toBeNull()
+    expect(server.log).toHaveLength(0)
+  })
+
+  it('drops the socket as soon as the browser goes offline and reconnects when it is back', async () => {
+    vi.useFakeTimers()
+    const server = new FakeCollabServer('')
+    const net = new Network(server)
+    const network = new EventTarget()
+    const a = client(net, 'alice', new MemoryOfflineStore(), network)
+    const bob = client(net, 'bob')
+    await settle()
+    net.online = false
+    network.dispatchEvent(new Event('offline'))
+    expect(a.connection).toBe('reconnecting')
+    a.text.insert(0, 'typed on the train')
+    await settle(5000) // several failed retries push the backoff up
+    expect(a.hasUnsyncedChanges()).toBe(true)
+
+    net.online = true
+    network.dispatchEvent(new Event('online'))
+    await settle(50)
+    expect(a.connection).toBe('live')
+    expect(bob.text.toString()).toBe('typed on the train')
   })
 })

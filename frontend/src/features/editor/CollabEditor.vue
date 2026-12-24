@@ -7,7 +7,7 @@ import { yCollab } from 'y-codemirror.next'
 import type * as Y from 'yjs'
 import type { Awareness } from 'y-protocols/awareness'
 import { CollabClient, type ConnectionState, type SaveState } from '../../collab/CollabClient'
-import { offlineStore } from '../../collab/offlineStore'
+import { offlineStore, type OfflineDraft } from '../../collab/offlineStore'
 import { peersFrom, type Peer } from '../../collab/presence'
 import { accessToken } from '../../api/http'
 import type { DocumentType } from '../../api/types'
@@ -29,6 +29,7 @@ const emit = defineEmits<{
   peers: [peers: Peer[]]
   notice: [message: string]
   sync: [unsynced: boolean]
+  draft: [draft: OfflineDraft | null]
   closed: [code: number]
 }>()
 
@@ -85,6 +86,7 @@ onMounted(() => {
   })
   client.on('notice', (m) => emit('notice', m))
   client.on('sync', (u) => emit('sync', u))
+  client.on('draft', (d) => emit('draft', d))
   client.on('closed', (code) => emit('closed', code))
   client.connect()
   window.addEventListener('beforeunload', flush)
@@ -119,7 +121,16 @@ function replaceText(content: string) {
   client?.replaceText(content)
 }
 
-defineExpose({ whenSaved, replaceText })
+/** Puts the offline draft into the document for everyone. */
+function useDraft() {
+  client?.useDraft()
+}
+
+function discardDraft() {
+  client?.discardDraft()
+}
+
+defineExpose({ whenSaved, replaceText, useDraft, discardDraft })
 </script>
 
 <template>
