@@ -1,7 +1,8 @@
 # mobile
 
 Doc-u-lab for iOS and Android (Flutter 3.50 / Dart 3.14, Riverpod, go_router, dio). The same
-services as the web UI; this first version signs in and lists your documents.
+services as the web UI: sign in, your documents, reading a document, and its comments (add,
+reply). Live co-editing stays in the web app for now; documents are read-only here.
 
 ## Run
 
