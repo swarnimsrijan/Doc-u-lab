@@ -1,6 +1,7 @@
 import * as Y from 'yjs'
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
 import { fromBase64, toBase64 } from 'lib0/buffer'
+import type { OfflineStore } from './offlineStore'
 
 /**
  * Browser side of collaboration-service's protocol (see collaboration-service/README.md).
@@ -8,6 +9,11 @@ import { fromBase64, toBase64 } from 'lib0/buffer'
  * The server relays opaque Yjs updates; this client seeds its Y.Doc from the room's base content,
  * replays the log, sends local updates, relays presence (awareness), and periodically saves the
  * text (with a merged snapshot that lets the server compact its log).
+ *
+ * Offline: with an {@link OfflineStore}, the doc is copied to this device as it changes and
+ * restored before connecting, so edits made without a network survive a closed tab. Every update
+ * sent is tracked until the server acks it (an ack means the server stored it); anything unacked
+ * when the socket drops is resent, as the whole state, once the same room is joined again.
  */
 
 /** Origin used for changes that came from the server, so they aren't sent back. */
@@ -45,6 +51,10 @@ export interface CollabOptions {
   saveDelayMs?: number
   maxSaveDelayMs?: number
   pingIntervalMs?: number
+  /** Keep a copy on this device for {@code userId} (see offlineStore.ts). */
+  offline?: { store: OfflineStore; userId: string }
+  /** How long typing waits before the local copy is written. */
+  persistDelayMs?: number
 }
 
 export interface CollabEvents {
@@ -54,6 +64,8 @@ export interface CollabEvents {
   save: (state: SaveState) => void
   access: (canEdit: boolean) => void
   notice: (message: string) => void
+  /** True while local edits haven't reached the server (offline, or sent but not acked yet). */
+  sync: (unsynced: boolean) => void
   /** The session ended for good (no access, document gone, signed out). */
   closed: (code: number, reason: string) => void
 }
@@ -68,6 +80,14 @@ export function seedUpdate(content: string): Uint8Array {
   return update
 }
 
+/** Every client that hasn't been destroyed, so sign-out can warn about unsynced edits. */
+const openClients = new Set<CollabClient>()
+
+/** True if a document open in this tab has edits the server hasn't acknowledged. */
+export function openDocumentsUnsynced(): boolean {
+  return [...openClients].some((c) => c.hasUnsyncedChanges())
+}
+
 export class CollabClient {
   doc: Y.Doc
   text: Y.Text
@@ -75,13 +95,15 @@ export class CollabClient {
   canEdit = false
   connection: ConnectionState = 'connecting'
 
-  private readonly opts: Required<Omit<CollabOptions, 'createSocket'>> & Pick<CollabOptions, 'createSocket'>
+  private readonly opts: Required<Omit<CollabOptions, 'createSocket' | 'offline'>> &
+    Pick<CollabOptions, 'createSocket' | 'offline'>
   private readonly listeners: { [K in keyof CollabEvents]: Set<CollabEvents[K]> } = {
     doc: new Set(),
     connection: new Set(),
     save: new Set(),
     access: new Set(),
     notice: new Set(),
+    sync: new Set(),
     closed: new Set(),
   }
   private socket: SocketLike | null = null
@@ -97,12 +119,25 @@ export class CollabClient {
   private attempts = 0
   private destroyed = false
   private unbindDoc: () => void = () => {}
+  /** Updates sent on the current socket that the server hasn't acked yet. */
+  private inFlight = 0
+  private lastSyncEmitted = false
+  private localLoaded = false
+  private persistTimer: ReturnType<typeof setTimeout> | null = null
+  /** Set when the session ended in a way that means the copy must not be kept (no access). */
+  private keepLocal = true
 
   constructor(options: CollabOptions) {
-    this.opts = { saveDelayMs: 1000, maxSaveDelayMs: 5000, pingIntervalMs: 30_000, ...options }
+    this.opts = { saveDelayMs: 1000, maxSaveDelayMs: 5000, pingIntervalMs: 30_000, persistDelayMs: 300, ...options }
     this.doc = new Y.Doc()
     this.text = this.doc.getText(TEXT_NAME)
     this.awareness = new Awareness(this.doc)
+    openClients.add(this)
+  }
+
+  /** Local edits the server hasn't stored yet. */
+  hasUnsyncedChanges(): boolean {
+    return this.changedWhileOffline || this.inFlight > 0
   }
 
   on<K extends keyof CollabEvents>(event: K, listener: CollabEvents[K]): () => void {
@@ -116,6 +151,11 @@ export class CollabClient {
 
   connect(): void {
     if (this.destroyed) return
+    if (this.opts.offline && !this.localLoaded) {
+      this.localLoaded = true
+      void this.restoreLocal().finally(() => this.connect())
+      return
+    }
     this.setConnection(this.attempts === 0 ? 'connecting' : 'reconnecting')
     const url = `${this.opts.baseUrl}/ws/documents/${encodeURIComponent(this.opts.documentId)}`
     const socket = this.opts.createSocket ? this.opts.createSocket(url) : (new WebSocket(url) as unknown as SocketLike)
@@ -152,7 +192,10 @@ export class CollabClient {
 
   destroy(): void {
     this.flush()
+    if (this.persistTimer) clearTimeout(this.persistTimer)
+    if (this.keepLocal) this.persistLocal()
     this.destroyed = true
+    openClients.delete(this)
     this.clearTimers()
     if (this.socket) {
       this.socket.onclose = null
@@ -183,6 +226,11 @@ export class CollabClient {
         break
       case 'ack':
         this.lastSeq = Math.max(this.lastSeq, Number(m.seq))
+        this.inFlight = Math.max(0, this.inFlight - 1)
+        if (this.inFlight === 0) {
+          this.emitSync()
+          this.schedulePersist()
+        }
         break
       case 'awareness':
         applyAwarenessUpdate(this.awareness, fromBase64(String(m.data)), REMOTE)
@@ -247,14 +295,17 @@ export class CollabClient {
     } else if (firstForThisDoc) {
       this.bindDoc()
       this.emit('doc', this.doc, this.text, this.awareness)
-    } else if (this.changedWhileOffline && this.canEdit) {
+    }
+    this.attempts = 0
+    this.setConnection('live')
+    if (!firstForThisDoc && this.changedWhileOffline && this.canEdit) {
       // Same room: send everything we have; receivers ignore what they already know.
-      this.sendRaw({ type: 'update', data: toBase64(Y.encodeStateAsUpdate(this.doc)) })
+      this.sendUpdate(Y.encodeStateAsUpdate(this.doc))
       this.scheduleSave()
     }
     this.changedWhileOffline = false
-    this.attempts = 0
-    this.setConnection('live')
+    this.emitSync()
+    this.schedulePersist()
     this.sendAwareness([this.doc.clientID])
     this.startPing()
   }
@@ -262,6 +313,13 @@ export class CollabClient {
   private onClose(code: number, reason: string): void {
     this.socket = null
     this.clearTimers()
+    if (this.inFlight > 0) {
+      // The server may not have stored these; resend everything after reconnecting.
+      this.changedWhileOffline = true
+      this.inFlight = 0
+    }
+    this.emitSync()
+    this.schedulePersist()
     if (this.destroyed) return
     if (FATAL_CLOSE.has(code) || (code === 4401 && this.attempts > 1)) {
       this.finish(code, reason)
@@ -274,6 +332,13 @@ export class CollabClient {
   }
 
   private finish(code: number, reason: string): void {
+    if (code === 4403 || code === 4404) {
+      this.forgetLocal()
+    } else {
+      if (this.persistTimer) clearTimeout(this.persistTimer)
+      this.persistTimer = null
+      this.persistLocal()
+    }
     this.destroyed = true
     this.clearTimers()
     this.socket?.close(1000)
@@ -286,12 +351,14 @@ export class CollabClient {
   private bindDoc(): void {
     this.unbindDoc()
     const onUpdate = (update: Uint8Array, origin: unknown) => {
+      this.schedulePersist()
       if (origin === REMOTE || !this.canEdit) return
       if (this.isLive()) {
-        this.sendRaw({ type: 'update', data: toBase64(update) })
+        this.sendUpdate(update)
       } else {
         this.changedWhileOffline = true
       }
+      this.emitSync()
       this.scheduleSave()
     }
     const onAwareness = (
@@ -359,7 +426,75 @@ export class CollabClient {
     this.sendRaw(message)
   }
 
+  // ---- copy on this device --------------------------------------------------------------------
+
+  /** Shows the copy kept on this device (if any) before the server answers. */
+  private async restoreLocal(): Promise<void> {
+    const { store, userId } = this.opts.offline!
+    let copy
+    try {
+      copy = await store.load(userId, this.opts.documentId)
+    } catch {
+      return
+    }
+    if (!copy || this.destroyed || this.initialised) return
+    // The copy already contains the base and the server log; only its unsynced part is new.
+    Y.applyUpdate(this.doc, copy.state, REMOTE)
+    this.roomId = copy.roomId
+    this.lastSeq = copy.lastSeq
+    this.canEdit = copy.canEdit
+    this.changedWhileOffline = copy.unsynced
+    this.initialised = true
+    this.bindDoc()
+    this.emit('access', this.canEdit)
+    this.emit('doc', this.doc, this.text, this.awareness)
+    this.emitSync()
+  }
+
+  private schedulePersist(): void {
+    if (!this.opts.offline || this.destroyed) return
+    if (this.persistTimer) clearTimeout(this.persistTimer)
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null
+      this.persistLocal()
+    }, this.opts.persistDelayMs)
+  }
+
+  private persistLocal(): void {
+    if (!this.opts.offline || !this.roomId || this.destroyed) return
+    const { store, userId } = this.opts.offline
+    void store
+      .save(userId, this.opts.documentId, {
+        roomId: this.roomId,
+        state: Y.encodeStateAsUpdate(this.doc),
+        lastSeq: this.lastSeq,
+        canEdit: this.canEdit,
+        unsynced: this.hasUnsyncedChanges(),
+        updatedAt: Date.now(),
+      })
+      .catch(() => {})
+  }
+
+  private forgetLocal(): void {
+    this.keepLocal = false
+    if (this.persistTimer) clearTimeout(this.persistTimer)
+    this.persistTimer = null
+    if (this.opts.offline) void this.opts.offline.store.remove(this.opts.offline.userId, this.opts.documentId).catch(() => {})
+  }
+
+  private emitSync(): void {
+    const unsynced = this.hasUnsyncedChanges()
+    if (unsynced === this.lastSyncEmitted) return
+    this.lastSyncEmitted = unsynced
+    this.emit('sync', unsynced)
+  }
+
   // ---- plumbing -------------------------------------------------------------------------------
+
+  private sendUpdate(update: Uint8Array): void {
+    this.sendRaw({ type: 'update', data: toBase64(update) })
+    this.inFlight++
+  }
 
   private isLive(): boolean {
     return this.connection === 'live' && this.socket?.readyState === 1

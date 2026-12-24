@@ -12,6 +12,8 @@ export class FakeCollabServer {
   saves: { text: string; upToSeq: number; snapshot?: string; user: string }[] = []
   sockets = new Set<FakeSocket>()
   access: Record<string, 'EDITOR' | 'READER'> = {}
+  /** When true, updates are dropped without storing or acking them (a connection dying mid-send). */
+  swallowUpdates = false
   /** Close code for the next auth (e.g. 4404). */
   rejectNextAuthWith: number | null = null
 
@@ -58,6 +60,7 @@ export class FakeCollabServer {
     switch (m.type) {
       case 'update': {
         if (socket.role !== 'EDITOR') return socket.deliver({ type: 'error', code: 'READ_ONLY' })
+        if (this.swallowUpdates) return
         const seq = ++this.seq
         this.log.push({ seq, data: String(m.data) })
         others.forEach((s) => s.deliver({ type: 'update', seq, data: m.data }))

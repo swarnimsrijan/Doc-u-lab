@@ -7,6 +7,7 @@ import { yCollab } from 'y-codemirror.next'
 import type * as Y from 'yjs'
 import type { Awareness } from 'y-protocols/awareness'
 import { CollabClient, type ConnectionState, type SaveState } from '../../collab/CollabClient'
+import { offlineStore } from '../../collab/offlineStore'
 import { peersFrom, type Peer } from '../../collab/presence'
 import { accessToken } from '../../api/http'
 import type { DocumentType } from '../../api/types'
@@ -17,6 +18,8 @@ const props = defineProps<{
   documentId: string
   type: DocumentType
   user: { name: string; color: string }
+  /** Whose device copy to keep; empty disables the copy. */
+  userId: string
 }>()
 
 const emit = defineEmits<{
@@ -25,6 +28,7 @@ const emit = defineEmits<{
   access: [canEdit: boolean]
   peers: [peers: Peer[]]
   notice: [message: string]
+  sync: [unsynced: boolean]
   closed: [code: number]
 }>()
 
@@ -64,6 +68,7 @@ onMounted(() => {
     baseUrl: `${proto}://${location.host}`,
     getToken: accessToken,
     user: props.user,
+    offline: props.userId ? { store: offlineStore, userId: props.userId } : undefined,
   })
   client.on('doc', (_doc, text, awareness) => mountEditor(text, awareness, client?.canEdit ?? false))
   client.on('access', (canEdit) => {
@@ -79,6 +84,7 @@ onMounted(() => {
     emit('save', s)
   })
   client.on('notice', (m) => emit('notice', m))
+  client.on('sync', (u) => emit('sync', u))
   client.on('closed', (code) => emit('closed', code))
   client.connect()
   window.addEventListener('beforeunload', flush)

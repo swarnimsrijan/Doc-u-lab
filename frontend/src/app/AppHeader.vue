@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { forgetDeviceCopies, hasUnsyncedEdits } from '../auth/deviceCopies'
 import { session, signOut } from '../auth/session'
 import { colorFor } from '../collab/presence'
 import { UiAvatar, UiButton } from '../shared/ui'
@@ -9,7 +10,12 @@ import NotificationBell from '../features/notifications/NotificationBell.vue'
 const router = useRouter()
 const me = computed(() => session.user)
 
-function logout() {
+async function logout() {
+  const userId = me.value?.userId
+  if (userId && (await hasUnsyncedEdits(userId)) && !confirm(
+    "Some of your edits haven't reached the server yet (you may be offline). " +
+    'Signing out deletes them from this device. Sign out anyway?')) return
+  if (userId) await forgetDeviceCopies(userId)
   signOut()
   void router.push('/login')
 }

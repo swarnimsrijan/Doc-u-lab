@@ -9,6 +9,17 @@ describe('document status', () => {
     expect(saveLabel(true, { kind: 'rejected', message: 'Too large' } as never)).toBe('Not saved: Too large')
   })
 
+  it('says where edits are while offline or syncing', () => {
+    const saved = { kind: 'saved', revision: 1 } as const
+    expect(saveLabel(true, saved, { connection: 'reconnecting', unsynced: true })).toBe('Offline · edits kept on this device')
+    expect(saveLabel(true, saved, { connection: 'reconnecting', unsynced: false })).toBe('Offline · all changes saved')
+    expect(saveLabel(false, saved, { connection: 'reconnecting', unsynced: false })).toBe('Read only · offline')
+    expect(saveLabel(true, saved, { connection: 'connecting', unsynced: false })).toBe('Connecting…')
+    expect(saveLabel(true, saved, { connection: 'closed', unsynced: true })).toBe('Not synced · edits kept on this device')
+    expect(saveLabel(true, saved, { connection: 'live', unsynced: true })).toBe('Syncing…')
+    expect(saveLabel(true, saved, { connection: 'live', unsynced: false })).toBe('All changes saved')
+  })
+
   it('explains why the live session ended', () => {
     expect(closedReason(4403)).toMatch(/no longer have access/)
     expect(closedReason(4404)).toMatch(/no longer have access/)
