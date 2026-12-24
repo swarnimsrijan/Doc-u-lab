@@ -39,7 +39,10 @@ public record CollabProperties(@NotNull @Valid Jwt jwt,
      * @param maxMembers          connections per document
      * @param compactAfterUpdates ask an editor for a compacted snapshot once the log is this long
      * @param accessRecheck       how often each member's access is re-checked with document-service
-     * @param idleRoomTtl         how long an empty room is kept, so reconnects don't lose unsaved edits
+     * @param idleRoomTtl         how long an empty room stays in memory (it's also stored, so
+     *                            unloading it loses nothing)
+     * @param storedRoomTtl       how long a fully saved, unused room stays stored; a client offline
+     *                            longer than this starts over from the saved text
      */
     public record Collab(@NotNull Duration authTimeout,
                          @Min(1024) int maxUpdateBytes,
@@ -47,6 +50,7 @@ public record CollabProperties(@NotNull @Valid Jwt jwt,
                          @Min(1) int maxMembers,
                          @Min(10) int compactAfterUpdates,
                          @NotNull Duration accessRecheck,
-                         @NotNull Duration idleRoomTtl) {
+                         @NotNull Duration idleRoomTtl,
+                         @NotNull Duration storedRoomTtl) {
     }
 }

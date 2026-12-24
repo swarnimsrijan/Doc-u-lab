@@ -5,9 +5,11 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RoomTest {
 
@@ -22,7 +24,7 @@ class RoomTest {
     }
 
     Room room() {
-        return new Room(UUID.randomUUID(), "base", 5, NOW);
+        return Room.builder().documentId(UUID.randomUUID()).baseContent("base").savedRevision(5).now(NOW).build();
     }
 
     @Test
@@ -100,5 +102,60 @@ class RoomTest {
         assertThat(registry.get(room.documentId())).isSameAs(room);
         registry.evictIdle(NOW.plus(Duration.ofMinutes(11)), Duration.ofMinutes(10));
         assertThat(registry.get(room.documentId())).isNull();
+    }
+
+    @Test
+    void restoredRoomKeepsItsLineageAndContinuesTheLog() {
+        UUID documentId = UUID.randomUUID();
+        Room room = Room.builder()
+                .roomId("11111111-1111-1111-1111-111111111111")
+                .documentId(documentId)
+                .baseContent("base")
+                .seq(7)
+                .savedSeq(5)
+                .savedRevision(3)
+                .savedText("saved")
+                .log(List.of(new Room.Entry(5, b("snapshot")), new Room.Entry(7, b("u7"))))
+                .now(NOW)
+                .build();
+        assertThat(room.roomId()).isEqualTo("11111111-1111-1111-1111-111111111111");
+        assertThat(room.hasUnsavedUpdates()).isTrue();
+        assertThat(room.savedText()).isEqualTo("saved");
+        assertThat(room.next(b("u8")).seq()).isEqualTo(8);
+        assertThat(room.append(b("u8"))).isEqualTo(8);
+        assertThat(room.log()).extracting(Room.Entry::seq).containsExactly(5L, 7L, 8L);
+    }
+
+    @Test
+    void newRoomsGetARandomLineageAndSeedTheSavedText() {
+        Room a = room();
+        Room b = room();
+        assertThat(a.roomId()).isNotEqualTo(b.roomId());
+        assertThat(a.savedText()).isEqualTo("base");
+        assertThat(a.savedRevision()).isEqualTo(5);
+    }
+
+    @Test
+    void appendRejectsAnEntryOutOfOrder() {
+        Room room = room();
+        Room.Entry stale = room.next(b("u1"));
+        room.append(b("other"));
+        assertThatThrownBy(() -> room.append(stale)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void builderRejectsALogPastSeq() {
+        assertThatThrownBy(() -> Room.builder().documentId(UUID.randomUUID()).baseContent("").seq(1)
+                .log(List.of(new Room.Entry(2, b("x")))).now(NOW).build())
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void canCompactOnlyInsideTheLog() {
+        Room room = room();
+        assertThat(room.canCompact(1)).isFalse();
+        room.append(b("u1"));
+        assertThat(room.canCompact(1)).isTrue();
+        assertThat(room.canCompact(2)).isFalse();
     }
 }

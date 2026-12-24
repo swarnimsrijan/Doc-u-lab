@@ -15,4 +15,5 @@ public final class CloseCodes {
     public static final CloseStatus ROOM_FULL = new CloseStatus(4429, "too many editors on this document");
     public static final CloseStatus TOO_LARGE = new CloseStatus(4413, "message too large");
     public static final CloseStatus UNAVAILABLE = new CloseStatus(1011, "document service unavailable");
+    public static final CloseStatus STORE_UNAVAILABLE = new CloseStatus(1011, "edits can't be stored right now");
 }

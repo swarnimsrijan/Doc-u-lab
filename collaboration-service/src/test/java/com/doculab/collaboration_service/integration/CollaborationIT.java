@@ -3,6 +3,7 @@ package com.doculab.collaboration_service.integration;
 import com.doculab.collaboration_service.support.StubDocumentService;
 import com.doculab.collaboration_service.support.TestSocket;
 import com.doculab.collaboration_service.support.TestTokens;
+import com.doculab.collaboration_service.support.TestcontainersConfiguration;
 import com.doculab.collaboration_service.ws.CollabWebSocketHandler;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterAll;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -32,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** The real service on a random port, real WebSocket clients, and a stub document-service. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@Import(TestcontainersConfiguration.class)
 class CollaborationIT {
 
     static final String ORIGIN = "http://localhost:5173";

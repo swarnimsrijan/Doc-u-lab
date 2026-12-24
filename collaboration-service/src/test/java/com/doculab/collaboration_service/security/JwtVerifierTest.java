@@ -19,7 +19,7 @@ class JwtVerifierTest {
                 new CollabProperties.Cors(List.of()),
                 new CollabProperties.DocumentService("http://127.0.0.1:1", Duration.ofSeconds(1)),
                 new CollabProperties.Collab(Duration.ofSeconds(5), 1 << 20, 16384, 50, 500,
-                        Duration.ofSeconds(60), Duration.ofMinutes(10)));
+                        Duration.ofSeconds(60), Duration.ofMinutes(10), Duration.ofDays(30)));
     }
 
     final JwtVerifier verifier = new JwtVerifier(props(TestTokens.SECRET));

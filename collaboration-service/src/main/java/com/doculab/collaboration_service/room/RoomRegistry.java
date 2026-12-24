@@ -11,11 +11,15 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
-/** In-memory rooms, one per document being edited. Single instance by design (see README). */
+/**
+ * In-memory rooms, one per document being edited. Single instance by design (see README). Rooms
+ * are also stored, so evicting one here only frees memory; its next join restores it.
+ */
 @Component
 public class RoomRegistry {
 
@@ -45,15 +49,20 @@ public class RoomRegistry {
         return List.copyOf(rooms.values());
     }
 
-    /** Drops rooms that have been empty for longer than {@code ttl}. */
+    /** Documents that currently have a room in memory. */
+    public Set<UUID> documentIds() {
+        return Set.copyOf(rooms.keySet());
+    }
+
+    /** Drops rooms that have been empty for longer than {@code ttl} (their stored copy stays). */
     public void evictIdle(Instant now, Duration ttl) {
         for (Room room : all()) {
             synchronized (room) {
                 Instant emptySince = room.emptySince();
                 if (emptySince != null && emptySince.plus(ttl).isBefore(now)) {
                     if (room.hasUnsavedUpdates()) {
-                        log.warn("Dropping idle room for document {} with unsaved updates (seq {} > saved {})",
-                                room.documentId(), room.seq(), room.savedSeq());
+                        log.info("Unloading idle room for document {}; updates {}..{} stay stored until the next save",
+                                room.documentId(), room.savedSeq() + 1, room.seq());
                     }
                     rooms.remove(room.documentId(), room);
                 }
