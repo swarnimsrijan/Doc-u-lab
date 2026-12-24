@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/auth/auth.dart';
 import '../features/document/document.dart';
 import '../features/documents/documents.dart';
+import '../features/notifications/notifications.dart';
 
 /// Where a path may go given the session: signed-out users only see sign-in and register, and
 /// signed-in users skip them. Null means stay.
@@ -31,10 +32,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       GoRoute(
         path: '/documents',
-        builder: (context, _) => DocumentsScreen(onOpen: (id) => context.push('/documents/${Uri.encodeComponent(id)}')),
+        builder: (context, _) => DocumentsScreen(
+          onOpen: (id) => context.push(_documentPath(id)),
+          actions: [NotificationBell(onOpen: () => context.push('/notifications'))],
+        ),
         routes: [
           GoRoute(path: ':id', builder: (_, state) => DocumentScreen(documentId: state.pathParameters['id']!)),
         ],
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, _) => InboxScreen(onOpenDocument: (id) => context.push(_documentPath(id))),
       ),
     ],
     errorBuilder: (_, _) => const Scaffold(body: Center(child: Text('Not found'))),
@@ -45,3 +53,5 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+String _documentPath(String id) => '/documents/${Uri.encodeComponent(id)}';

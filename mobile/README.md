@@ -1,8 +1,8 @@
 # mobile
 
 Doc-u-lab for iOS and Android (Flutter 3.50 / Dart 3.14, Riverpod, go_router, dio). The same
-services as the web UI: sign in, your documents, reading a document, and its comments (add,
-reply). Live co-editing stays in the web app for now; documents are read-only here.
+services as the web UI: sign in, your documents, reading a document, its comments (add,
+reply), and notifications (a bell with the unread count, and an inbox). Live co-editing stays in the web app for now; documents are read-only here.
 
 ## Run
 
@@ -18,6 +18,13 @@ flutter run --dart-define=DOCULAB_API_URL=http://10.0.2.2:5173  # Android emulat
 A real phone needs an https URL: plain http is allowed only for `127.0.0.1`, `localhost` and
 `10.0.2.2` (Android `network_security_config.xml`, iOS `NSAllowsLocalNetworking`). Nothing else
 is configurable at build time, and no secret belongs in `--dart-define` (it ships inside the app).
+
+## Notifications
+
+The bell in the documents screen shows the unread count. It is refreshed every 30 s while the app
+is in the foreground and stops when it is in the background (no push notifications yet). The inbox
+lists the latest 20; opening one marks it read and opens its document. If notification-service is
+down, the bell is hidden.
 
 ## How sign-in works
 
