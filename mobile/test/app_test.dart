@@ -2,7 +2,9 @@ import 'package:doculab/app/app.dart';
 import 'package:doculab/features/auth/auth.dart';
 import 'package:doculab/features/auth/data/auth_api.dart';
 import 'package:doculab/features/auth/data/token_store.dart';
+import 'package:doculab/features/document/data/document_api.dart';
 import 'package:doculab/features/documents/data/documents_api.dart';
+import 'package:doculab/features/users/users.dart';
 import 'package:doculab/features/documents/models.dart';
 import 'package:doculab/shared/api/api_client.dart';
 import 'package:dio/dio.dart';
@@ -10,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'document_test.dart' show FakeDocumentApi;
 import 'support/fakes.dart';
 
 class FakeDocumentsApi extends DocumentsApi {
@@ -39,6 +42,8 @@ void main() {
         authApiProvider.overrideWithValue(auth),
         tokenStoreProvider.overrideWithValue(MemoryTokenStore()),
         documentsApiProvider.overrideWithValue(documents),
+        documentApiProvider.overrideWithValue(FakeDocumentApi()),
+        userLookupProvider.overrideWithValue((id) async => 'alice'),
       ],
       child: const DoculabApp(),
     ));
@@ -99,6 +104,22 @@ void main() {
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login-identifier')), findsOneWidget);
+  });
+
+  testWidgets('tapping a document opens it, and back returns to the list', (tester) async {
+    await start(tester);
+    await tester.enterText(find.byKey(const Key('login-identifier')), 'alice');
+    await tester.enterText(find.byKey(const Key('login-password')), 'correct-horse');
+    await tester.tap(find.byKey(const Key('auth-submit')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Lab plan'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('document-content')), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Your documents'), findsOneWidget);
   });
 
   testWidgets('a failing list offers to try again', (tester) async {

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/auth.dart';
+import '../features/document/document.dart';
 import '../features/documents/documents.dart';
 
 /// Where a path may go given the session: signed-out users only see sign-in and register, and
@@ -28,7 +29,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
-      GoRoute(path: '/documents', builder: (_, _) => const DocumentsScreen()),
+      GoRoute(
+        path: '/documents',
+        builder: (context, _) => DocumentsScreen(onOpen: (id) => context.push('/documents/${Uri.encodeComponent(id)}')),
+        routes: [
+          GoRoute(path: ':id', builder: (_, state) => DocumentScreen(documentId: state.pathParameters['id']!)),
+        ],
+      ),
     ],
     errorBuilder: (_, _) => const Scaffold(body: Center(child: Text('Not found'))),
   );
