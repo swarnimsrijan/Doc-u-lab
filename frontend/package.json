@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "vue-tsc --noEmit",
-    "e2e": "node e2e/two-editors.mjs"
+    "e2e": "node e2e/two-editors.mjs",
+    "e2e:offline": "node e2e/offline.mjs"
   },
   "dependencies": {
     "@codemirror/lang-json": "6.0.2",

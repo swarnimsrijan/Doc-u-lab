@@ -7,6 +7,14 @@
  * when the user signs out, and other users' copies are removed when someone signs in.
  */
 
+/** Local text that couldn't be merged, kept until the user uses or discards it. */
+export interface OfflineDraft {
+  text: string
+  /** `replaced`: the document was replaced outside the session; `read-only`: edit access was lost. */
+  reason: 'replaced' | 'read-only'
+  at: number
+}
+
 export interface OfflineCopy {
   /** The lineage the state belongs to. */
   roomId: string
@@ -18,6 +26,7 @@ export interface OfflineCopy {
   /** True while some local edits haven't been acknowledged by the server. */
   unsynced: boolean
   updatedAt: number
+  draft?: OfflineDraft | null
 }
 
 export interface OfflineStore {

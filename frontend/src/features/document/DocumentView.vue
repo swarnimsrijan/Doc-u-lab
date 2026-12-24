@@ -3,11 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { session } from '../../auth/session'
 import type { ConnectionState, SaveState } from '../../collab/CollabClient'
+import type { OfflineDraft } from '../../collab/offlineStore'
 import { colorFor, type Peer } from '../../collab/presence'
 import { UiAlert } from '../../shared/ui'
 import CollabEditor from '../editor/CollabEditor.vue'
 import DocumentHeader from './DocumentHeader.vue'
 import DocumentSidebar from './DocumentSidebar.vue'
+import DraftBanner from './DraftBanner.vue'
 import SessionStatus from './SessionStatus.vue'
 import { closedReason, saveLabel } from './status'
 import { useDocument } from './useDocument'
@@ -21,6 +23,7 @@ const connection = ref<ConnectionState>('connecting')
 const save = ref<SaveState>({ kind: 'saved', revision: null })
 const canEdit = ref(false)
 const unsynced = ref(false)
+const draft = ref<OfflineDraft | null>(null)
 const peers = ref<Peer[]>([])
 const notice = ref<string | null>(null)
 const ended = ref<string | null>(null)
@@ -59,6 +62,8 @@ function restore(content: string, version: number) {
       <UiAlert v-if="actionError" dismissible @dismiss="actionError = null">{{ actionError }}</UiAlert>
       <UiAlert v-if="notice" kind="notice" dismissible @dismiss="notice = null">{{ notice }}</UiAlert>
       <UiAlert v-if="ended">{{ ended }}</UiAlert>
+      <DraftBanner v-if="draft" :draft="draft" :can-edit="canEdit"
+                   @use="editor?.useDraft()" @discard="editor?.discardDraft()" />
       <div class="sheet">
         <SessionStatus :peers="peers" :connection="connection" :save-text="saveLabel(canEdit, save, { connection, unsynced })"
                        :save-failed="save.kind === 'rejected'" />
@@ -71,6 +76,7 @@ function restore(content: string, version: number) {
           @connection="connection = $event"
           @save="save = $event"
           @sync="unsynced = $event"
+          @draft="draft = $event"
           @access="canEdit = $event"
           @peers="peers = $event"
           @notice="notice = $event"

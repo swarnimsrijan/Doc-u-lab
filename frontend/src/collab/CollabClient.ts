@@ -1,7 +1,7 @@
 import * as Y from 'yjs'
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
 import { fromBase64, toBase64 } from 'lib0/buffer'
-import type { OfflineStore } from './offlineStore'
+import type { OfflineDraft, OfflineStore } from './offlineStore'
 
 /**
  * Browser side of collaboration-service's protocol (see collaboration-service/README.md).
@@ -55,6 +55,8 @@ export interface CollabOptions {
   offline?: { store: OfflineStore; userId: string }
   /** How long typing waits before the local copy is written. */
   persistDelayMs?: number
+  /** Fires `online`/`offline` (the window); lets the client drop and retry the socket at once. */
+  network?: EventTarget | null
 }
 
 export interface CollabEvents {
@@ -66,6 +68,8 @@ export interface CollabEvents {
   notice: (message: string) => void
   /** True while local edits haven't reached the server (offline, or sent but not acked yet). */
   sync: (unsynced: boolean) => void
+  /** Local text that couldn't be merged (see {@link OfflineDraft}), or null once handled. */
+  draft: (draft: OfflineDraft | null) => void
   /** The session ended for good (no access, document gone, signed out). */
   closed: (code: number, reason: string) => void
 }
@@ -95,8 +99,8 @@ export class CollabClient {
   canEdit = false
   connection: ConnectionState = 'connecting'
 
-  private readonly opts: Required<Omit<CollabOptions, 'createSocket' | 'offline'>> &
-    Pick<CollabOptions, 'createSocket' | 'offline'>
+  private readonly opts: Required<Omit<CollabOptions, 'createSocket' | 'offline' | 'network'>> &
+    Pick<CollabOptions, 'createSocket' | 'offline' | 'network'>
   private readonly listeners: { [K in keyof CollabEvents]: Set<CollabEvents[K]> } = {
     doc: new Set(),
     connection: new Set(),
@@ -104,6 +108,7 @@ export class CollabClient {
     access: new Set(),
     notice: new Set(),
     sync: new Set(),
+    draft: new Set(),
     closed: new Set(),
   }
   private socket: SocketLike | null = null
@@ -126,6 +131,11 @@ export class CollabClient {
   private persistTimer: ReturnType<typeof setTimeout> | null = null
   /** Set when the session ended in a way that means the copy must not be kept (no access). */
   private keepLocal = true
+  /** Text that couldn't be merged; see {@link OfflineDraft}. */
+  draft: OfflineDraft | null = null
+  private readonly network: EventTarget | null
+  private readonly onOffline = () => this.dropForOffline()
+  private readonly onOnline = () => this.retryNow()
 
   constructor(options: CollabOptions) {
     this.opts = { saveDelayMs: 1000, maxSaveDelayMs: 5000, pingIntervalMs: 30_000, persistDelayMs: 300, ...options }
@@ -133,6 +143,9 @@ export class CollabClient {
     this.text = this.doc.getText(TEXT_NAME)
     this.awareness = new Awareness(this.doc)
     openClients.add(this)
+    this.network = options.network !== undefined ? options.network : typeof window === 'undefined' ? null : window
+    this.network?.addEventListener('offline', this.onOffline)
+    this.network?.addEventListener('online', this.onOnline)
   }
 
   /** Local edits the server hasn't stored yet. */
@@ -190,12 +203,26 @@ export class CollabClient {
     })
   }
 
+  /** Puts the draft's text into the document for everyone (editors only). */
+  useDraft(): void {
+    if (!this.draft || !this.canEdit) return
+    this.replaceText(this.draft.text)
+    this.discardDraft()
+  }
+
+  discardDraft(): void {
+    if (!this.draft) return
+    this.draft = null
+    this.emit('draft', null)
+    this.schedulePersist()
+  }
+
   destroy(): void {
     this.flush()
     if (this.persistTimer) clearTimeout(this.persistTimer)
     if (this.keepLocal) this.persistLocal()
     this.destroyed = true
-    openClients.delete(this)
+    this.stopListening()
     this.clearTimers()
     if (this.socket) {
       this.socket.onclose = null
@@ -256,6 +283,7 @@ export class CollabClient {
         break
       case 'access':
         this.canEdit = Boolean(m.canEdit)
+        if (!this.canEdit && this.hasUnsyncedChanges()) this.keepDraft('read-only')
         this.emit('access', this.canEdit)
         break
       case 'notice':
@@ -266,15 +294,18 @@ export class CollabClient {
 
   private onInit(m: Record<string, unknown>): void {
     const roomId = String(m.roomId)
-    if (this.initialised && roomId !== this.roomId) {
-      // The server dropped and recreated the room from the saved text; our doc was seeded from an
-      // older base, so merging it would duplicate text. Start over from the server's state.
-      if (this.changedWhileOffline) {
-        this.emit('notice', 'You were offline too long; edits made while offline were discarded.')
-      }
+    const unsynced = this.hasUnsyncedChanges()
+    // A new lineage: the document was replaced outside the session, and our doc was seeded from an
+    // older base, so merging it would duplicate text. Lost edit access: our edits can't be sent.
+    // Either way start over from the server's state, keeping unsent text as a draft.
+    const lineageChanged = this.initialised && roomId !== this.roomId
+    const lostEdit = this.initialised && !lineageChanged && unsynced && !m.canEdit
+    if (lineageChanged || lostEdit) {
+      if (unsynced) this.keepDraft(lineageChanged ? 'replaced' : 'read-only')
       this.resetDoc()
+      this.changedWhileOffline = false
     }
-    const firstForThisDoc = !this.initialised || roomId !== this.roomId
+    const firstForThisDoc = !this.initialised || lineageChanged || lostEdit
     this.roomId = roomId
     if (firstForThisDoc) {
       Y.applyUpdate(this.doc, seedUpdate(String(m.baseContent)), REMOTE)
@@ -332,6 +363,7 @@ export class CollabClient {
   }
 
   private finish(code: number, reason: string): void {
+    this.stopListening()
     if (code === 4403 || code === 4404) {
       this.forgetLocal()
     } else {
@@ -444,10 +476,12 @@ export class CollabClient {
     this.lastSeq = copy.lastSeq
     this.canEdit = copy.canEdit
     this.changedWhileOffline = copy.unsynced
+    this.draft = copy.draft ?? null
     this.initialised = true
     this.bindDoc()
     this.emit('access', this.canEdit)
     this.emit('doc', this.doc, this.text, this.awareness)
+    if (this.draft) this.emit('draft', this.draft)
     this.emitSync()
   }
 
@@ -471,6 +505,7 @@ export class CollabClient {
         canEdit: this.canEdit,
         unsynced: this.hasUnsyncedChanges(),
         updatedAt: Date.now(),
+        draft: this.draft,
       })
       .catch(() => {})
   }
@@ -480,6 +515,44 @@ export class CollabClient {
     if (this.persistTimer) clearTimeout(this.persistTimer)
     this.persistTimer = null
     if (this.opts.offline) void this.opts.offline.store.remove(this.opts.offline.userId, this.opts.documentId).catch(() => {})
+  }
+
+  private keepDraft(reason: OfflineDraft['reason']): void {
+    const text = this.text.toString()
+    this.draft = { text, reason, at: Date.now() }
+    this.emit('draft', this.draft)
+    this.schedulePersist()
+  }
+
+  // ---- network changes ------------------------------------------------------------------------
+
+  /** The browser says the network is gone: stop waiting on a socket that can't deliver. */
+  private dropForOffline(): void {
+    const socket = this.socket
+    if (!socket || this.destroyed) return
+    socket.onclose = null
+    socket.onmessage = null
+    try {
+      socket.close(1000, 'offline')
+    } catch {
+      // already closing
+    }
+    this.onClose(1006, 'offline')
+  }
+
+  /** The network is back: reconnect now instead of waiting out the backoff. */
+  private retryNow(): void {
+    if (this.destroyed || !this.reconnectTimer) return
+    clearTimeout(this.reconnectTimer)
+    this.reconnectTimer = null
+    this.attempts = 1
+    this.connect()
+  }
+
+  private stopListening(): void {
+    openClients.delete(this)
+    this.network?.removeEventListener('offline', this.onOffline)
+    this.network?.removeEventListener('online', this.onOnline)
   }
 
   private emitSync(): void {

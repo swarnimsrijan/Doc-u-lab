@@ -139,13 +139,36 @@ is closed in between:
 - Copies follow the account. Signing out deletes the user's copies, and first warns if some
   edits haven't reached the server. Signing in deletes copies left by any other user. Losing
   access to a document (`4403`/`4404`) deletes its copy.
-- If the room's lineage changed (the document was replaced outside the session), the copy is
-  replaced rather than merged.
+- Offline edits that can't be merged are kept as a **draft** on the device, with a banner offering
+  **Use my version**, **Copy my version** and **Discard**. That happens when the document was
+  replaced outside the session meanwhile (a new lineage, e.g. a REST edit or a version restore
+  while the room was unloaded), or when edit access was lost (readers can only copy it). The
+  document itself then shows the server's version.
+- The client listens to the browser's `offline`/`online` events: it drops the socket as soon as
+  the network goes and reconnects as soon as it's back, instead of waiting out the backoff.
 
 Opening the app while already offline isn't supported yet: signing in and loading the document
 need the server. Edits stay on the device until the document is opened online.
 
 ## End-to-end check
+
+### Offline
+
+`npm run e2e:offline` checks, in a real browser with Playwright's `setOffline`, that:
+
+- going offline drops the session at once and the status says edits are kept on the device;
+- text typed offline survives closing the tab and reaches the server (and another device) when
+  the document is reopened online;
+- a document replaced while offline offers the offline text as a draft, and "Use my version"
+  saves it;
+- sign-out leaves no copies behind;
+- there are no console errors.
+
+The draft checks need collaboration-service to unload idle rooms quickly. Start it with
+`DOCULAB_COLLAB_IDLE_ROOM_TTL=PT2S DOCULAB_COLLAB_HOUSEKEEPING_INTERVAL=PT1S` and run
+`E2E_SHORT_IDLE=1 npm run e2e:offline`; without that they are skipped.
+
+### Two editors
 
 With Postgres and all four services running on their default ports and `npm run dev`:
 

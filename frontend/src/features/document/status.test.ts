@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closedReason, saveLabel } from './status'
+import { closedReason, draftMessage, saveLabel } from './status'
 
 describe('document status', () => {
   it('labels the save state', () => {
@@ -18,6 +18,11 @@ describe('document status', () => {
     expect(saveLabel(true, saved, { connection: 'closed', unsynced: true })).toBe('Not synced · edits kept on this device')
     expect(saveLabel(true, saved, { connection: 'live', unsynced: true })).toBe('Syncing…')
     expect(saveLabel(true, saved, { connection: 'live', unsynced: false })).toBe('All changes saved')
+  })
+
+  it('explains why offline edits were kept aside', () => {
+    expect(draftMessage('replaced')).toMatch(/replaced while you were offline/)
+    expect(draftMessage('read-only')).toMatch(/can't edit this document/)
   })
 
   it('explains why the live session ended', () => {
