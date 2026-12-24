@@ -5,6 +5,8 @@ import 'package:doculab/features/auth/data/token_store.dart';
 import 'package:doculab/features/document/data/document_api.dart';
 import 'package:doculab/features/documents/data/documents_api.dart';
 import 'package:doculab/features/users/users.dart';
+import 'package:doculab/features/notifications/data/notifications_api.dart';
+import 'package:doculab/features/notifications/notifications.dart';
 import 'package:doculab/features/documents/models.dart';
 import 'package:doculab/shared/api/api_client.dart';
 import 'package:dio/dio.dart';
@@ -13,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'document_test.dart' show FakeDocumentApi;
+import 'notifications_test.dart' show FakeNotificationsApi;
 import 'support/fakes.dart';
 
 class FakeDocumentsApi extends DocumentsApi {
@@ -35,6 +38,7 @@ ResultPage<DocumentSummary> page(List<Map<String, dynamic>> rows) => ResultPage.
 void main() {
   late FakeAuthApi auth;
   late FakeDocumentsApi documents;
+  late FakeNotificationsApi notifications;
 
   Future<void> start(WidgetTester tester) async {
     await tester.pumpWidget(ProviderScope(
@@ -44,6 +48,8 @@ void main() {
         documentsApiProvider.overrideWithValue(documents),
         documentApiProvider.overrideWithValue(FakeDocumentApi()),
         userLookupProvider.overrideWithValue((id) async => 'alice'),
+        notificationsApiProvider.overrideWithValue(notifications),
+        pollIntervalProvider.overrideWithValue(null),
       ],
       child: const DoculabApp(),
     ));
@@ -52,6 +58,7 @@ void main() {
 
   setUp(() {
     auth = FakeAuthApi();
+    notifications = FakeNotificationsApi();
     documents = FakeDocumentsApi(() async => page([
       {
         'documentId': 'd1',
@@ -120,6 +127,39 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Your documents'), findsOneWidget);
+  });
+
+  testWidgets('the bell shows the unread count and opens the inbox, then the document', (tester) async {
+    await start(tester);
+    await tester.enterText(find.byKey(const Key('login-identifier')), 'alice');
+    await tester.enterText(find.byKey(const Key('login-password')), 'correct-horse');
+    await tester.tap(find.byKey(const Key('auth-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('notifications-count')), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('notifications-bell')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('bob mentioned you on “Lab plan”'), findsOneWidget);
+    expect(find.textContaining('look @alice'), findsOneWidget);
+    await tester.tap(find.text('bob mentioned you on “Lab plan”'));
+    await tester.pumpAndSettle();
+
+    expect(notifications.marked, ['n1']);
+    expect(find.byKey(const Key('document-content')), findsOneWidget);
+  });
+
+  testWidgets('no bell when notification-service is down', (tester) async {
+    notifications.down = true;
+    await start(tester);
+    await tester.enterText(find.byKey(const Key('login-identifier')), 'alice');
+    await tester.enterText(find.byKey(const Key('login-password')), 'correct-horse');
+    await tester.tap(find.byKey(const Key('auth-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your documents'), findsOneWidget);
+    expect(find.byKey(const Key('notifications-bell')), findsNothing);
   });
 
   testWidgets('a failing list offers to try again', (tester) async {
