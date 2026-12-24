@@ -9,6 +9,7 @@ a colloborative document creator
 | `collaboration-service` | 8084 | real-time co-editing (Yjs over WebSocket) |
 | `notification-service` | 8085 | in-app notifications (shares, comments, mentions) |
 | `frontend` | 5173 | web UI (Vue) |
+| `mobile` | | iOS and Android app (Flutter); see `mobile/README.md` |
 
 Everything listens on `127.0.0.1` only.
 
