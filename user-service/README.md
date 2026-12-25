@@ -42,8 +42,10 @@ Other services verify access tokens with the same `JWT_SECRET` and issuer `docul
 Account changes are announced on Kafka through the transactional outbox (`libs/doculab-events`;
 contract in `KafkaTopics.md`): `user.registered` and `user.updated` (username or email changed;
 carries the current values of both), keyed by the user id. They carry the email address because
-notification-service needs it; passwords and hashes are never sent. Unchanged or refused updates
-send nothing.
+notification-service needs it; passwords and hashes are never sent. Admin actions are announced
+too, for the audit trail: `user.blocked`, `user.unblocked` and `user.role.updated` (old and new
+role), keyed by the target user and acted by the admin, without the email. Unchanged or refused
+updates (blocking a blocked user, setting the same role) send nothing.
 
 | Variable | Default | |
 |---|---|---|

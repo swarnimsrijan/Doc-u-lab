@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.Map;
 import static com.docdost.user_service.support.AuthClient.PASSWORD;
 import static com.docdost.user_service.support.AuthClient.bearer;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -26,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Publishing to Kafka is covered by libs/doculab-events; events are disabled here.
  */
 @IntegrationTest
+@TestPropertySource(properties = "doculab.admin.emails=root@example.com")
 class UserEventsIT {
 
     @Autowired MockMvc mvc;
@@ -107,5 +110,35 @@ class UserEventsIT {
         assertThat(auth.register("alice").has("accessToken")).isFalse(); // duplicate registration
 
         assertThat(outbox()).isEmpty();
+    }
+
+    @Test
+    void adminActionsAreAnnouncedOnceAndActedByTheAdmin() throws Exception {
+        JsonNode root = auth.register("root");
+        JsonNode bob = auth.register("bob");
+        String rootId = root.at("/user/userId").asText();
+        String bobId = bob.at("/user/userId").asText();
+        jdbc.update("DELETE FROM outbox_events");
+
+        for (String path : List.of("/block", "/block", "/unblock", "/unblock")) {
+            mvc.perform(post("/api/v1/admin/users/" + bobId + path).header("Authorization", bearer(root)))
+                    .andExpect(status().isOk());
+        }
+        for (String role : List.of("ADMIN", "ADMIN")) {
+            mvc.perform(put("/api/v1/admin/users/" + bobId + "/role").header("Authorization", bearer(root))
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"" + role + "\"}"))
+                    .andExpect(status().isOk());
+        }
+
+        List<Row> rows = outbox();
+        assertThat(rows).extracting(Row::topic).containsExactly("user.blocked", "user.unblocked", "user.role.updated");
+        assertThat(rows).allSatisfy(r -> {
+            assertThat(r.key()).isEqualTo(bobId);
+            assertThat(r.envelope().get("actorId").asText()).isEqualTo(rootId);
+            assertThat(r.envelope().at("/data/userId").asText()).isEqualTo(bobId);
+            assertThat(r.envelope().at("/data/email").isMissingNode()).isTrue();
+        });
+        assertThat(rows.get(2).envelope().at("/data/oldRole").asText()).isEqualTo("USER");
+        assertThat(rows.get(2).envelope().at("/data/newRole").asText()).isEqualTo("ADMIN");
     }
 }

@@ -1,8 +1,11 @@
 package com.docdost.user_service.service.impl;
 
+import com.docdost.user_service.dto.events.UserAccessChangedEvent;
 import com.docdost.user_service.dto.events.UserRegisteredEvent;
+import com.docdost.user_service.dto.events.UserRoleUpdatedEvent;
 import com.docdost.user_service.dto.events.UserUpdatedEvent;
 import com.docdost.user_service.entity.User;
+import com.docdost.user_service.enums.GlobalUserRoles;
 import com.docdost.user_service.service.UserEventService;
 import com.doculab.events.DomainEvent;
 import com.doculab.events.EventPublisher;
@@ -10,7 +13,9 @@ import com.doculab.events.EventTypes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** Builds the payloads and hands them to the outbox. Every event is keyed, and acted, by the user. */
+import java.util.UUID;
+
+/** Builds the payloads and hands them to the outbox. Every event is keyed by the user; admin actions are acted by the admin. */
 @Service
 @RequiredArgsConstructor
 public class UserEventServiceImpl implements UserEventService {
@@ -35,7 +40,34 @@ public class UserEventServiceImpl implements UserEventService {
                 .build());
     }
 
+    @Override
+    public void blocked(User user, UUID adminId) {
+        publish(EventTypes.USER_BLOCKED, user, adminId, accessChanged(user));
+    }
+
+    @Override
+    public void unblocked(User user, UUID adminId) {
+        publish(EventTypes.USER_UNBLOCKED, user, adminId, accessChanged(user));
+    }
+
+    @Override
+    public void roleUpdated(User user, GlobalUserRoles oldRole, UUID adminId) {
+        publish(EventTypes.USER_ROLE_UPDATED, user, adminId, UserRoleUpdatedEvent.builder()
+                .userId(user.getUserId())
+                .oldRole(oldRole)
+                .newRole(user.getRole())
+                .build());
+    }
+
+    private static UserAccessChangedEvent accessChanged(User user) {
+        return UserAccessChangedEvent.builder().userId(user.getUserId()).build();
+    }
+
     private void publish(String topic, User user, Object data) {
-        events.publish(DomainEvent.builder().topic(topic).key(user.getUserId()).actorId(user.getUserId()).data(data).build());
+        publish(topic, user, user.getUserId(), data);
+    }
+
+    private void publish(String topic, User user, UUID actorId, Object data) {
+        events.publish(DomainEvent.builder().topic(topic).key(user.getUserId()).actorId(actorId).data(data).build());
     }
 }

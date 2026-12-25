@@ -10,6 +10,7 @@ import com.docdost.user_service.exceptions.types.UserNotFoundException;
 import com.docdost.user_service.mapper.UserMapper;
 import com.docdost.user_service.repository.UserRepository;
 import com.docdost.user_service.service.AdminService;
+import com.docdost.user_service.service.UserEventService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +25,7 @@ import java.util.UUID;
 public class AdminServiceImpl implements AdminService {
 
     private final UserRepository userRepository;
+    private final UserEventService userEvents;
 
     @Override
     @Transactional(readOnly = true)
@@ -39,8 +41,11 @@ public class AdminServiceImpl implements AdminService {
         }
         User user = load(targetId);
         GlobalUserRoles oldRole = user.getRole();
-        user.setRole(newRole);
-        user = userRepository.saveAndFlush(user);
+        if (oldRole != newRole) {
+            user.setRole(newRole);
+            user = userRepository.saveAndFlush(user);
+            userEvents.roleUpdated(user, oldRole, actorId);
+        }
         log.info("Role of user {} changed from {} to {} by {}", targetId, oldRole, newRole, actorId);
         return new RoleUpdateResponse(targetId, oldRole, newRole, user.getUpdatedAt());
     }
@@ -56,6 +61,7 @@ public class AdminServiceImpl implements AdminService {
             user.setBlocked(true);
             user.setTokenVersion(user.getTokenVersion() + 1);
             user = userRepository.saveAndFlush(user);
+            userEvents.blocked(user, actorId);
             log.info("User {} blocked by {}", targetId, actorId);
         }
         return UserMapper.toAdmin(user);
@@ -63,12 +69,13 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public AdminUserResponse unblock(UUID targetId) {
+    public AdminUserResponse unblock(UUID actorId, UUID targetId) {
         User user = load(targetId);
         if (user.isBlocked()) {
             user.setBlocked(false);
             user = userRepository.saveAndFlush(user);
-            log.info("User {} unblocked", targetId);
+            userEvents.unblocked(user, actorId);
+            log.info("User {} unblocked by {}", targetId, actorId);
         }
         return UserMapper.toAdmin(user);
     }

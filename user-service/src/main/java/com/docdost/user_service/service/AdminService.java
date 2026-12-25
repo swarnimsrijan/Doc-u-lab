@@ -14,5 +14,5 @@ public interface AdminService {
     RoleUpdateResponse updateRole(UUID actorId, UUID targetId, GlobalUserRoles newRole);
     /** Blocks the user and revokes their refresh tokens. */
     AdminUserResponse block(UUID actorId, UUID targetId);
-    AdminUserResponse unblock(UUID targetId);
+    AdminUserResponse unblock(UUID actorId, UUID targetId);
 }

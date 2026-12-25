@@ -22,6 +22,9 @@ Every message is JSON with the same envelope. The record key is the `documentId`
 |---|---|---|
 | `user.registered` | user-service | `userId`, `username`, `email` |
 | `user.updated` | user-service | `userId`, `username`, `email` (the current values, sent when either changes) |
+| `user.blocked` | user-service | `userId` (actor is the admin) |
+| `user.unblocked` | user-service | `userId` (actor is the admin) |
+| `user.role.updated` | user-service | `userId`, `oldRole`, `newRole` (`USER`/`ADMIN`; actor is the admin) |
 | `document.created` | document-service | `documentId`, `ownerId`, `title`, `type` |
 | `document.updated` | document-service | `documentId`, `title` (renames only, not every edit) |
 | `document.shared` | document-service | `documentId`, `userId`, `access` (`READER`/`EDITOR`), `title` |
