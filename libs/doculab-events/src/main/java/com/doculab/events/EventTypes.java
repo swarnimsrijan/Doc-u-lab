@@ -5,6 +5,9 @@ public final class EventTypes {
 
     public static final String USER_REGISTERED = "user.registered";
     public static final String USER_UPDATED = "user.updated";
+    public static final String USER_BLOCKED = "user.blocked";
+    public static final String USER_UNBLOCKED = "user.unblocked";
+    public static final String USER_ROLE_UPDATED = "user.role.updated";
 
     public static final String DOCUMENT_CREATED = "document.created";
     public static final String DOCUMENT_UPDATED = "document.updated";

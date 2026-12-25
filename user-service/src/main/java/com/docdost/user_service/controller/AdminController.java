@@ -50,7 +50,7 @@ public class AdminController {
     }
 
     @PostMapping("/{userId}/unblock")
-    public ApiResponse<AdminUserResponse> unblock(@PathVariable UUID userId) {
-        return ApiResponse.ok(Constants.SUCCESS_USER_UNBLOCKED, adminService.unblock(userId));
+    public ApiResponse<AdminUserResponse> unblock(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID userId) {
+        return ApiResponse.ok(Constants.SUCCESS_USER_UNBLOCKED, adminService.unblock(admin.userId(), userId));
     }
 }

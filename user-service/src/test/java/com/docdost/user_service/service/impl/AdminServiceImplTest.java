@@ -5,6 +5,7 @@ import com.docdost.user_service.enums.GlobalUserRoles;
 import com.docdost.user_service.exceptions.types.SelfModificationException;
 import com.docdost.user_service.exceptions.types.UserNotFoundException;
 import com.docdost.user_service.repository.UserRepository;
+import com.docdost.user_service.service.UserEventService;
 import com.docdost.user_service.support.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,8 @@ import static org.mockito.Mockito.*;
 class AdminServiceImplTest {
 
     private final UserRepository repository = mock(UserRepository.class);
-    private final AdminServiceImpl service = new AdminServiceImpl(repository);
+    private final UserEventService events = mock(UserEventService.class);
+    private final AdminServiceImpl service = new AdminServiceImpl(repository, events);
     private final UUID adminId = UUID.randomUUID();
     private User target;
 
@@ -38,6 +40,16 @@ class AdminServiceImplTest {
         assertThat(response.getOldRole()).isEqualTo(GlobalUserRoles.USER);
         assertThat(response.getNewRole()).isEqualTo(GlobalUserRoles.ADMIN);
         assertThat(target.getRole()).isEqualTo(GlobalUserRoles.ADMIN);
+        verify(events).roleUpdated(target, GlobalUserRoles.USER, adminId);
+    }
+
+    @Test
+    void settingTheSameRoleChangesNothingAndAnnouncesNothing() {
+        var response = service.updateRole(adminId, target.getUserId(), GlobalUserRoles.USER);
+
+        assertThat(response.getNewRole()).isEqualTo(GlobalUserRoles.USER);
+        verify(repository, never()).saveAndFlush(any());
+        verifyNoInteractions(events);
     }
 
     @Test
@@ -54,6 +66,7 @@ class AdminServiceImplTest {
         assertThat(target.isBlocked()).isTrue();
         assertThat(target.getTokenVersion()).isEqualTo(1);
         verify(repository, times(1)).saveAndFlush(target);
+        verify(events, times(1)).blocked(target, adminId);
     }
 
     @Test
@@ -65,7 +78,15 @@ class AdminServiceImplTest {
     void unblock() {
         target.setBlocked(true);
 
-        assertThat(service.unblock(target.getUserId()).blocked()).isFalse();
+        assertThat(service.unblock(adminId, target.getUserId()).blocked()).isFalse();
+        verify(events).unblocked(target, adminId);
+    }
+
+    @Test
+    void unblockingAnAccountThatIsNotBlockedAnnouncesNothing() {
+        service.unblock(adminId, target.getUserId());
+
+        verifyNoInteractions(events);
     }
 
     @Test
