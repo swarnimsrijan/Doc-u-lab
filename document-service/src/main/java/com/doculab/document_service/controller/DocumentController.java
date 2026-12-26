@@ -2,13 +2,16 @@ package com.doculab.document_service.controller;
 
 import com.doculab.document_service.dto.requests.CreateDocumentRequest;
 import com.doculab.document_service.dto.requests.RenameDocumentRequest;
+import com.doculab.document_service.dto.requests.SearchRequest;
 import com.doculab.document_service.dto.requests.UpdateContentRequest;
 import com.doculab.document_service.dto.responses.ApiResponse;
 import com.doculab.document_service.dto.responses.DocumentResponse;
 import com.doculab.document_service.dto.responses.DocumentSummaryResponse;
 import com.doculab.document_service.dto.responses.PageResponse;
+import com.doculab.document_service.dto.responses.SearchResultResponse;
 import com.doculab.document_service.security.AuthenticatedUser;
 import com.doculab.document_service.service.DocumentService;
+import com.doculab.document_service.service.SearchService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -30,6 +33,7 @@ import java.util.UUID;
 public class DocumentController {
 
     private final DocumentService documentService;
+    private final SearchService searchService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<DocumentResponse>> create(@AuthenticationPrincipal AuthenticatedUser user,
@@ -45,6 +49,13 @@ public class DocumentController {
         Pageable recentFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Direction.DESC, "updatedAt"));
         return ApiResponse.ok(null, documentService.listAccessible(user, recentFirst));
+    }
+
+    /** Every word of {@code q} must appear in the title or content; only documents the caller can open. */
+    @GetMapping("/search")
+    public ApiResponse<PageResponse<SearchResultResponse>> search(@AuthenticationPrincipal AuthenticatedUser user,
+                                                                  @Valid @ModelAttribute SearchRequest request) {
+        return ApiResponse.ok(null, searchService.search(user, request));
     }
 
     @GetMapping("/{documentId}")
