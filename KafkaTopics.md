@@ -49,6 +49,8 @@ Rules:
   `<topic>.DLT`.
 - notification-service consumes every topic above (group `notification-service`) and creates the
   `.DLT` topics for them.
+- audit-service also consumes every topic (group `audit-service`), stores each event once with
+  `email` and `excerpt` removed, and parks failures on its own `audit-service.DLT`.
 - Local Kafka requires SASL/PLAIN as `doculab` with `KAFKA_PASSWORD` (see `compose.yaml`).
 
 ## User Service
@@ -80,7 +82,7 @@ Rules:
 - notification.failed
 
 ## Audit Trail
-- audit.log
+- (none of its own: audit-service records every topic above)
 
 ## Search Indexing
 - search.index.update
