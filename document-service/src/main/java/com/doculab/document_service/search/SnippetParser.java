@@ -14,6 +14,8 @@ public final class SnippetParser {
 
     public static final char START = '\u0002';
     public static final char STOP = '\u0003';
+    /** Stands in for '<' while Postgres builds the headline (a private-use character). */
+    public static final char LESS_THAN = '\uE000';
 
     private SnippetParser() {}
 
@@ -29,7 +31,7 @@ public final class SnippetParser {
                 flush(parts, text, match);
                 match = ch == START;
             } else {
-                text.append(ch);
+                text.append(ch == LESS_THAN ? '<' : ch);
             }
         }
         flush(parts, text, match);

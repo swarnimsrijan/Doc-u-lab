@@ -28,9 +28,12 @@ public class DocumentSearchDaoImpl implements DocumentSearchDao {
             """;
 
     // The excerpt is only built for the rows of the page, since ts_headline reads the whole text.
+    // ts_headline drops anything that looks like an HTML tag, which would gut XML and code
+    // snippets, so '<' is swapped for a placeholder first and swapped back by SnippetParser.
     private static final String SEARCH = """
             SELECT h.document_id, h.title, h.document_type, h.owner_id, h.role, h.updated_at,
-                   ts_headline('simple', left(c.content, 200000), to_tsquery('simple', :tsq), :options) AS headline
+                   ts_headline('simple', replace(left(c.content, 200000), '<', :lt), to_tsquery('simple', :tsq),
+                               :options) AS headline
             FROM (SELECT d.document_id, d.title, d.document_type, d.owner_id, p.role, d.updated_at,
                          ts_rank(d.search_title, q.query) * 2 + ts_rank(c.search_content, q.query) AS rank
                   """ + MATCHES + """
@@ -52,7 +55,8 @@ public class DocumentSearchDaoImpl implements DocumentSearchDao {
         MapSqlParameterSource params = params(userId, tsQuery)
                 .addValue("limit", limit)
                 .addValue("offset", offset)
-                .addValue("options", HEADLINE_OPTIONS);
+                .addValue("options", HEADLINE_OPTIONS)
+                .addValue("lt", String.valueOf(SnippetParser.LESS_THAN));
         return jdbc.query(SEARCH, params, (rs, i) -> Hit.builder()
                 .documentId(rs.getObject("document_id", UUID.class))
                 .title(rs.getString("title"))
