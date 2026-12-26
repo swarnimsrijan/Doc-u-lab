@@ -51,6 +51,31 @@ export interface Page<T> {
   totalPages: number
 }
 
+/** One entry of the audit trail (audit-service). `data` is the event's data minus email and comment text. */
+export interface AuditEvent {
+  eventId: string
+  type: string
+  version: number
+  occurredAt: string
+  recordedAt: string
+  actorId: string | null
+  documentId: string | null
+  userId: string | null
+  data: Record<string, unknown>
+}
+
+/** Filters of the audit list; empty ones are left out. `from`/`to` are ISO-8601 instants. */
+export interface AuditQuery {
+  type?: string
+  actorId?: string
+  documentId?: string
+  userId?: string
+  from?: string
+  to?: string
+  page?: number
+  size?: number
+}
+
 export type NotificationType = 'DOCUMENT_SHARED' | 'COMMENT_ADDED' | 'COMMENT_REPLY' | 'MENTION'
 
 /** One in-app notification (notification-service). */

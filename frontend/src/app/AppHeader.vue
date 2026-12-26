@@ -31,6 +31,7 @@ async function logout() {
       <span class="word">Doc<span class="dash">-u-</span>lab</span>
     </RouterLink>
     <nav v-if="me" class="user" aria-label="Account">
+      <RouterLink v-if="me.role === 'ADMIN'" to="/admin/audit" class="admin mono" data-test="nav-audit">Audit</RouterLink>
       <NotificationBell :key="me.userId" />
       <UiAvatar :name="me.username" :color="colorFor(me.userId)" size="sm" />
       <span class="name" data-test="whoami">{{ me.username }}</span>
@@ -54,5 +55,7 @@ async function logout() {
 .word { font: italic 600 1.3rem/1 var(--font-display); letter-spacing: -0.01em; }
 .dash { color: var(--accent); }
 .user { display: flex; align-items: center; gap: 0.55rem; }
+.admin { font-size: 0.75rem; color: var(--ink-soft); text-decoration: none; padding: 0.3rem 0.45rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); }
+.admin.router-link-active, .admin:hover { color: var(--accent-ink); border-color: var(--accent); }
 .name { font: 500 0.8rem/1 var(--font-mono); color: var(--ink-soft); }
 </style>
