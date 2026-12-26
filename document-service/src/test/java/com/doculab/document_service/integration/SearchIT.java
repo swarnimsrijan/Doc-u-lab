@@ -77,6 +77,14 @@ class SearchIT {
     }
 
     @Test
+    void snippetsKeepTagLikeText() throws Exception {
+        create(alice, "Config", "<note id=\"1\">see <b>March</b> and x<y</note> pineapple");
+
+        JsonNode snippet = search(alice, "pineapple").at("/content/0/snippet");
+        assertThat(String.join("", snippet.findValuesAsText("text"))).contains("March</b>").contains("x<y</note>");
+    }
+
+    @Test
     void onlyDocumentsTheCallerCanOpen() throws Exception {
         String mine = create(alice, "Secret roadmap", "launch codes");
         create(bob, "Bob roadmap", "his own");

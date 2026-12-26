@@ -22,6 +22,12 @@ class SnippetParserTest {
     }
 
     @Test
+    void restoresLessThanSigns() {
+        assertThat(SnippetParser.parse("\uE000note>x\uE000/note> \u0002hit\u0003"))
+                .containsExactly(plain("<note>x</note> "), hit("hit"));
+    }
+
+    @Test
     void textWithoutMarkersOrEmpty() {
         assertThat(SnippetParser.parse("<b>no html is interpreted</b>")).containsExactly(plain("<b>no html is interpreted</b>"));
         assertThat(SnippetParser.parse("")).isEmpty();
