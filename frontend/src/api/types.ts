@@ -51,6 +51,22 @@ export interface Page<T> {
   totalPages: number
 }
 
+/** A piece of a search snippet; `match` pieces are the words that matched. Plain text, never HTML. */
+export interface SnippetPart {
+  text: string
+  match: boolean
+}
+
+/** One search hit (document-service). */
+export interface SearchResult {
+  documentId: string
+  title: string
+  type: DocumentType
+  myAccess: AccessLevel
+  updatedAt: string
+  snippet: SnippetPart[]
+}
+
 /** One entry of the audit trail (audit-service). `data` is the event's data minus email and comment text. */
 export interface AuditEvent {
   eventId: string

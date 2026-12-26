@@ -13,6 +13,7 @@ npm run build        # dist/
 npm run e2e          # two browsers co-editing against the running stack (see below)
 npm run e2e:offline  # offline editing and comments (see below)
 npm run e2e:audit    # the admin audit page (see below)
+npm run e2e:search   # the search bar and results (see below)
 ```
 
 Needs Node >= 20.19.
@@ -176,6 +177,16 @@ need the server. Edits stay on the device until the document is opened online.
 The draft checks need collaboration-service to unload idle rooms quickly. Start it with
 `DOCULAB_COLLAB_IDLE_ROOM_TTL=PT2S DOCULAB_COLLAB_HOUSEKEEPING_INTERVAL=PT1S` and run
 `E2E_SHORT_IDLE=1 npm run e2e:offline`; without that they are skipped.
+
+### Search
+
+The search box in the header searches the titles and text of your documents (document-service,
+`GET /api/v1/documents/search`): every word must match, as the start of a word. Results show an
+excerpt with the matches marked; excerpts are plain text, never HTML.
+
+`npm run e2e:search` (user- and document-service plus `npm run dev`) registers two users and runs
+12 checks: prefix and all-words matching, ranking, highlighting, other users' documents hidden
+until shared, HTML in content shown as text, back navigation, and no console errors.
 
 ### Audit trail
 

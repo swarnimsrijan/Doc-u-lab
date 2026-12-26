@@ -11,6 +11,7 @@ export const router = createRouter({
     { path: '/register', component: () => import('../features/auth/RegisterView.vue'), meta: { public: true } },
     { path: '/documents', component: () => import('../features/documents/DocumentsView.vue') },
     { path: '/documents/:id', component: () => import('../features/document/DocumentView.vue'), props: true },
+    { path: '/search', component: () => import('../features/search/SearchView.vue') },
     { path: '/admin/audit', component: () => import('../features/audit/AuditView.vue'), meta: { admin: true } },
     { path: '/:pathMatch(.*)*', redirect: '/documents' },
   ],
