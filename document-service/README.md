@@ -19,6 +19,7 @@ http://127.0.0.1:8082/swagger-ui.html
 |---|---|---|---|
 | POST | `/` | any user | `{title?, type, content?}`; caller becomes owner; blank title → random meme name |
 | GET | `/?page=&size=` | | documents you own or were shared, recently updated first |
+| GET | `/search?q=&page=&size=` | | full-text search, see below |
 | GET | `/{id}` | READER | metadata, content, `revision`, `myAccess` |
 | PUT | `/{id}/content` | EDITOR | `{content, baseRevision}`; 409 `EDIT_CONFLICT` with `details.currentRevision` if someone saved first |
 | PATCH | `/{id}` | OWNER | `{title}` |
@@ -51,6 +52,20 @@ Types: `JSON`, `YAML`, `XML` (validated: XML without DTDs/entities, YAML plain d
 
 Access levels: READER < EDITOR < OWNER < ADMIN (platform admins can do everything an owner can).
 Callers with no access get 404, not 403, so document ids can't be probed.
+
+## Search
+
+`GET /api/v1/documents/search?q=…` searches the titles and content of the documents you own or
+were shared (deleted ones excluded; admins get no wider view). Every word must match, and each word
+may be the start of a longer one (`plan` finds "plans"). Results are ranked (title matches count
+double), then most recently changed first; `size` is 1 to 50 (default 20). Each hit has `myAccess`
+and a `snippet`: plain-text parts `{text, match}`, so clients highlight without rendering HTML.
+
+It's Postgres full-text search (migration `V3`): generated `tsvector` columns with GIN indexes,
+updated in the same transaction as every save, so there is no separate index to keep in sync.
+The `simple` configuration has no stemming or stop words and doesn't fold accents (`cafe` won't
+find "café"). Only the first 200,000 characters of a document are indexed. Typed operators and
+punctuation are stripped before the query is built.
 
 ## Events
 
