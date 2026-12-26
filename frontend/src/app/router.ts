@@ -11,6 +11,7 @@ export const router = createRouter({
     { path: '/register', component: () => import('../features/auth/RegisterView.vue'), meta: { public: true } },
     { path: '/documents', component: () => import('../features/documents/DocumentsView.vue') },
     { path: '/documents/:id', component: () => import('../features/document/DocumentView.vue'), props: true },
+    { path: '/admin/audit', component: () => import('../features/audit/AuditView.vue'), meta: { admin: true } },
     { path: '/:pathMatch(.*)*', redirect: '/documents' },
   ],
 })
@@ -36,6 +37,10 @@ router.beforeEach(async (to) => {
     return { path: '/login', query: to.fullPath !== '/documents' ? { next: to.fullPath } : {} }
   }
   if (to.meta.public && session.user) {
+    return '/documents'
+  }
+  // A convenience only: audit-service itself refuses non-admins.
+  if (to.meta.admin && session.user?.role !== 'ADMIN') {
     return '/documents'
   }
   return true

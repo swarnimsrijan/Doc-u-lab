@@ -9,6 +9,7 @@ const documents = env.DOCUMENT_SERVICE_URL ?? 'http://127.0.0.1:8082'
 const comments = env.COMMENT_SERVICE_URL ?? 'http://127.0.0.1:8083'
 const collab = env.COLLAB_SERVICE_URL ?? 'http://127.0.0.1:8084'
 const notifications = env.NOTIFICATION_SERVICE_URL ?? 'http://127.0.0.1:8085'
+const auditTrail = env.AUDIT_SERVICE_URL ?? 'http://127.0.0.1:8086'
 
 /**
  * REST calls go through this dev server, so the browser only ever talks to one origin. The Origin
@@ -50,6 +51,7 @@ export default defineConfig(({ mode }) => ({
       '/api/v1/users': rest(users),
       '/api/v1/admin': rest(users),
       '/api/v1/notifications': rest(notifications),
+      '/api/v1/audit': rest(auditTrail),
       // collaboration-service checks the Origin on the WebSocket handshake, so it's kept.
       '/ws': { target: collab, ws: true },
     },

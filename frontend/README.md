@@ -11,6 +11,8 @@ npm test             # Vitest unit tests
 npm run typecheck
 npm run build        # dist/
 npm run e2e          # two browsers co-editing against the running stack (see below)
+npm run e2e:offline  # offline editing and comments (see below)
+npm run e2e:audit    # the admin audit page (see below)
 ```
 
 Needs Node >= 20.19.
@@ -174,6 +176,19 @@ need the server. Edits stay on the device until the document is opened online.
 The draft checks need collaboration-service to unload idle rooms quickly. Start it with
 `DOCULAB_COLLAB_IDLE_ROOM_TTL=PT2S DOCULAB_COLLAB_HOUSEKEEPING_INTERVAL=PT1S` and run
 `E2E_SHORT_IDLE=1 npm run e2e:offline`; without that they are skipped.
+
+### Audit trail
+
+Admins (accounts whose email is in user-service's `ADMIN_EMAILS`) get an **Audit** link in the
+header, to `/admin/audit`: every event newest first, filterable by type, who did it, which user it
+was about, a document, and a time range. Filters are kept in the URL. Others are sent back to their
+documents, and audit-service refuses them anyway.
+
+`npm run e2e:audit` needs user-service started with `ADMIN_EMAILS=auditroot@example.test` (or set
+`E2E_ADMIN_EMAIL`; `E2E_ADMIN_PASSWORD` if that account already exists) and audit-service with
+`EVENTS_ENABLED=true` (Kafka running). Its 10 checks: an admin blocks and unblocks a new user, finds
+both in the trail by filtering on that user, with names and no email addresses; a non-admin has no
+link, is redirected, and gets 403 from the API.
 
 ### Two editors
 

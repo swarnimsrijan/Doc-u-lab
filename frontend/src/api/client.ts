@@ -1,6 +1,8 @@
 import { api, download } from './http'
 import type {
   AppNotification,
+  AuditEvent,
+  AuditQuery,
   AuthResponse,
   Collaborator,
   CommentNode,
@@ -86,4 +88,17 @@ export const notifications = {
   unreadCount: async () => (await api<{ unread: number }>('/api/v1/notifications/unread-count')).unread,
   markRead: (id: string) => api<MarkReadResult>(`/api/v1/notifications/${enc(id)}/read`, { method: 'POST' }),
   markAllRead: () => api<MarkReadResult>('/api/v1/notifications/read-all', { method: 'POST' }),
+}
+
+export const audit = {
+  /** Admins only (403 otherwise). Newest first. */
+  search: (query: AuditQuery = {}) => {
+    const params = new URLSearchParams()
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    }
+    const qs = params.toString()
+    return api<Page<AuditEvent>>(`/api/v1/audit/events${qs ? `?${qs}` : ''}`)
+  },
+  get: (eventId: string) => api<AuditEvent>(`/api/v1/audit/events/${enc(eventId)}`),
 }
