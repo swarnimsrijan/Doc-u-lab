@@ -8,6 +8,7 @@ a colloborative document creator
 | `comment-service` | 8083 | threaded comments |
 | `collaboration-service` | 8084 | real-time co-editing (Yjs over WebSocket) |
 | `notification-service` | 8085 | in-app notifications (shares, comments, mentions) |
+| `audit-service` | 8086 | append-only audit trail of all events, admins only |
 | `frontend` | 5173 | web UI (Vue) |
 | `mobile` | | iOS and Android app (Flutter); see `mobile/README.md` |
 
@@ -33,6 +34,6 @@ docker-compose --profile events up -d   # Kafka on 127.0.0.1:9092 (SASL), Mailpi
 
 Both need passwords in `.env` (`KAFKA_PASSWORD`, `MAILPIT_PASSWORD`); log in to Mailpit's UI
 at http://127.0.0.1:8025 as `doculab`. The event contract is in `KafkaTopics.md`.
-The `notification_service` and `collaboration_service` databases are only created on Postgres's
+The `notification_service`, `collaboration_service` and `audit_service` databases are only created on Postgres's
 first start; on an existing volume create them with
 `docker-compose exec postgres createdb -U doculab <name>`.

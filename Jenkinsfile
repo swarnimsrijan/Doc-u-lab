@@ -3,7 +3,7 @@
 @Library('jenkins-shared-library') _
 
 // Services are built only if their directory has a pom.xml, so new services join automatically.
-def SERVICES = ['user-service', 'document-service', 'comment-service', 'collaboration-service', 'notification-service']
+def SERVICES = ['user-service', 'document-service', 'comment-service', 'collaboration-service', 'notification-service', 'audit-service']
 
 pipeline {
     agent any

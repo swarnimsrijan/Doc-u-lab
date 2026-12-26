@@ -10,7 +10,7 @@ The root `Jenkinsfile` uses the shared library
    Kafka with Testcontainers) and installed into the agent's local Maven repository, because
    the services depend on it.
 2. **Build and test**: for each service directory with a `pom.xml` (`user-service`,
-   `document-service`, `comment-service`, `notification-service`), runs `./mvnw -B -ntp verify` in parallel:
+   `document-service`, `comment-service`, `collaboration-service`, `notification-service`, `audit-service`), runs `./mvnw -B -ntp verify` in parallel:
    unit tests (surefire), Testcontainers integration tests (failsafe), then the jar.
    JUnit reports from both are published, and `target/*.jar` is archived.
 3. **Trivy scan** (optional, `RUN_TRIVY` parameter): `trivy fs .`, report only.
