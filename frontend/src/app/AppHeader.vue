@@ -6,6 +6,7 @@ import { session, signOut } from '../auth/session'
 import { colorFor } from '../collab/presence'
 import { UiAvatar, UiButton } from '../shared/ui'
 import NotificationBell from '../features/notifications/NotificationBell.vue'
+import SearchBar from '../features/search/SearchBar.vue'
 
 const router = useRouter()
 const me = computed(() => session.user)
@@ -30,6 +31,7 @@ async function logout() {
       </svg>
       <span class="word">Doc<span class="dash">-u-</span>lab</span>
     </RouterLink>
+    <SearchBar v-if="me" />
     <nav v-if="me" class="user" aria-label="Account">
       <RouterLink v-if="me.role === 'ADMIN'" to="/admin/audit" class="admin mono" data-test="nav-audit">Audit</RouterLink>
       <NotificationBell :key="me.userId" />

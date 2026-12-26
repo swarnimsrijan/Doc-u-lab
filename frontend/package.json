@@ -15,7 +15,8 @@
     "typecheck": "vue-tsc --noEmit",
     "e2e": "node e2e/two-editors.mjs",
     "e2e:offline": "node e2e/offline.mjs",
-    "e2e:audit": "node e2e/audit.mjs"
+    "e2e:audit": "node e2e/audit.mjs",
+    "e2e:search": "node e2e/search.mjs"
   },
   "dependencies": {
     "@codemirror/lang-json": "6.0.2",

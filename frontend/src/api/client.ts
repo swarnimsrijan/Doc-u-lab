@@ -12,6 +12,7 @@ import type {
   DocumentType,
   MarkReadResult,
   Page,
+  SearchResult,
   ShareRole,
   User,
   UserSummary,
@@ -37,6 +38,9 @@ export const users = {
 export const documents = {
   list: (page = 0) => api<Page<DocumentSummary>>(`/api/v1/documents?page=${page}&size=50`),
   get: (id: string) => api<DocumentDetail>(`/api/v1/documents/${enc(id)}`),
+  /** Titles and content of the documents you can open; every word must match (as a prefix). */
+  search: (q: string, page = 0, size = 20) =>
+    api<Page<SearchResult>>(`/api/v1/documents/search?q=${enc(q)}&page=${page}&size=${size}`),
   create: (type: DocumentType, title?: string) =>
     api<DocumentDetail>('/api/v1/documents', { method: 'POST', body: { type, title: title || null } }),
   rename: (id: string, title: string) =>
